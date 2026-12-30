@@ -10,11 +10,12 @@ export default function CortexLogo({ height }: { height: number }) {
   const clip = useId();
   return (
     <span
-      className="cx-logo flex items-center font-semibold text-foreground"
-      style={{ gap: height * 0.26, fontSize: height * 0.74, lineHeight: 1, letterSpacing: "-0.02em" }}
+      className="cx-logo flex items-center font-mono font-semibold text-foreground"
+      // 頁首傳進來的 height 是 38：圖高約 27px、字 24px。
+      style={{ gap: height * 0.24, fontSize: height * 0.63, lineHeight: 1 }}
     >
       <style>{COLORS}</style>
-      <svg viewBox="165 245 650 570" height={height * 1.12} fill="none" aria-hidden="true">
+      <svg viewBox="165 245 650 570" height={height * 0.71} fill="none" aria-hidden="true">
         <clipPath id={clip}>
           <circle cx="275" cy="520" r="104" />
           <circle cx="316" cy="423" r="104" />
