@@ -10,9 +10,9 @@ export default function CortexLogo({ height }: { height: number }) {
   const clip = useId();
   return (
     <span
-      className="cx-logo flex items-center font-mono font-semibold text-foreground"
+      className="cx-logo flex items-center font-semibold text-foreground"
       // 頁首傳進來的 height 是 38：圖高約 27px、字 24px。
-      style={{ gap: height * 0.24, fontSize: height * 0.63, lineHeight: 1 }}
+      style={{ gap: height * 0.24, fontSize: height * 0.63, lineHeight: 1, letterSpacing: "-0.02em" }}
     >
       <style>{COLORS}</style>
       <svg viewBox="165 245 650 570" height={height * 0.71} fill="none" aria-hidden="true">
