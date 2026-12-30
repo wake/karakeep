@@ -1,3 +1,4 @@
+import { listTotal } from "@/components/cortex/listTotal"; // cortex
 import { useEffect, useState } from "react";
 import { Collapsible, CollapsibleContent } from "@/components/ui/collapsible";
 import { FullPageSpinner } from "@/components/ui/full-page-spinner";
@@ -133,7 +134,7 @@ function ListItem({
         level: level + indentOffset,
         open,
         onOpenChange: handleOpenChange,
-        numBookmarks: listStats?.get(node.item.id),
+        numBookmarks: listTotal(node, listStats), // cortex
       })}
       <CollapsibleContent>
         {node.children

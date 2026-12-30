@@ -8,7 +8,7 @@ import { toast } from "@/components/ui/sonner";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { createAuthClient } from "better-auth/react";
 
-import { SettingsRow, SettingsRows, SettingsSection } from "../SettingsPage";
+import { SettingsSection } from "../SettingsPage";
 
 const PROVIDER_ID = "custom";
 const RETURN_URL = "/settings/info";
@@ -53,29 +53,28 @@ export function LineLink() {
   });
 
   return (
-    <SettingsSection id="line" title="LINE 登入">
-      <SettingsRows>
-        <SettingsRow
-          label="LINE 帳號"
-          description={
-            linkError
-              ? `綁定失敗（${linkError}）`
-              : linked
-                ? "已綁定，可以在登入頁用 LINE 登入。"
-                : "綁定後可以在登入頁用 LINE 登入。"
-          }
+    // 和「刪除帳號」同一種排法：說明在左、按鈕靠右。
+    <SettingsSection
+      id="line"
+      title="LINE 登入"
+      description={
+        linkError
+          ? `綁定失敗（${linkError}）`
+          : linked
+            ? "已綁定，可以在登入頁用 LINE 登入。"
+            : "綁定後可以在登入頁用 LINE 登入。"
+      }
+      action={
+        <ActionButton
+          type="button"
+          variant={linked ? "outline" : "default"}
+          disabled={!accounts.isSuccess}
+          loading={mutator.isPending}
+          onClick={() => mutator.mutate()}
         >
-          <ActionButton
-            type="button"
-            variant={linked ? "outline" : "default"}
-            disabled={!accounts.isSuccess}
-            loading={mutator.isPending}
-            onClick={() => mutator.mutate()}
-          >
-            {linked ? "解除綁定" : "綁定 LINE"}
-          </ActionButton>
-        </SettingsRow>
-      </SettingsRows>
-    </SettingsSection>
+          {linked ? "解除綁定" : "綁定 LINE"}
+        </ActionButton>
+      }
+    />
   );
 }
