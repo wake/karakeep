@@ -12,7 +12,7 @@ body = re.search(r"<svg[^>]*>(.*)</svg>", (here / f"mark-{name}.svg").read_text(
 svg = lambda vb, inner, extra=' fill="none"': f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{vb}"{extra}>{inner}</svg>\n'
 # 頁首的標誌是元件 apps/web/components/cortex/CortexLogo.tsx，不從這裡產生。
 # 分頁圖示跟著系統深淺色：深色時整組提亮一階（和 CortexLogo.tsx 同一組顏色）
-DARK = {"#BDB3FF": "#DAD4FF", "#8B7BFF": "#A99DFF", "#4B3BD6": "#7566F0", "#2A1F8F": "#5142D8"}
+DARK = {"#FBD0D4": "#FFE1E4", "#F4A3AD": "#F9B8C0", "#DE6E80": "#E88495", "#A8435A": "#C45D74"}
 dark = "".join(f'[fill="{a}"]{{fill:{b}}}[stroke="{a}"]{{stroke:{b}}}' for a, b in DARK.items())
 (web / "public/favicon.svg").write_text(svg(f"{x} {y} {s} {s}", f"<style>@media (prefers-color-scheme:dark){{{dark}}}</style>" + body))
 tmp = pathlib.Path(tempfile.mkdtemp())
