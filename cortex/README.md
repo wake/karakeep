@@ -49,6 +49,11 @@ git push --force-with-lease origin cortex
 
 `main` 要同步的話：`gh repo sync wake/karakeep`。
 
+### 名稱與 logo
+
+- **logo**：`cortex/brand/mark-*.svg` 是原始檔，`python3 cortex/brand/build.py <名稱>` 產生頁首 logo、favicon 與各尺寸圖示，直接蓋掉上游在 `apps/web/public/`、`apps/web/app/apple-icon.png` 的檔案（產物要 commit）。
+- **站名**：`cortex/brand/rename.sh` 在建映像檔時把畫面上的 Karakeep 換成 Cortex，`docker/Dockerfile` 多兩行呼叫它；原始碼本身不改。
+
 ### Mac 桌面程式
 
 `cortex/shell/`：Tauri 2 的分頁殼，載入正式站，說明見該目錄的 README。和網頁程式無關，不進映像檔。

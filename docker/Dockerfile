@@ -128,6 +128,10 @@ COPY packages/api ./packages/api
 COPY packages/shared-react ./packages/shared-react
 COPY apps/web ./apps/web
 
+# cortex: 站名
+COPY cortex/brand/rename.sh ./cortex/brand/rename.sh
+RUN sh cortex/brand/rename.sh
+
 RUN (cd apps/web && pnpm exec next build --experimental-build-mode compile)
 
 ################# Workers Builder ##############
