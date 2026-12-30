@@ -10,14 +10,11 @@ BOX = {"blocks": (232, 232, 544), "lobes": (170, 210, 640)}
 x, y, s = BOX[name]
 body = re.search(r"<svg[^>]*>(.*)</svg>", (here / f"mark-{name}.svg").read_text(), re.S).group(1).strip()
 svg = lambda vb, inner, extra=' fill="none"': f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{vb}"{extra}>{inner}</svg>\n'
-# 頁首：標誌＋字。字不指定顏色，吃元件給的 fill-foreground。
-# shortcut: 字是 <text>，字型跟著系統走（Apple 是圓體，其他是系統粗體）；要一致就轉成外框。
-k = 150 / s
-full = (f'<g fill="none" transform="translate(8 8) scale({k:.5f}) translate({-x} {-y})">{body}</g>'
-        '<text x="186" y="121" font-family="ui-rounded, \'SF Pro Rounded\', system-ui, -apple-system, sans-serif" '
-        'font-weight="800" font-size="118" letter-spacing="-2">cortex</text>')
-(web / "public/icons/karakeep-full.svg").write_text(svg("0 0 598 166", full, ""))
-(web / "public/favicon.svg").write_text(svg(f"{x} {y} {s} {s}", body))
+# 頁首的標誌是元件 apps/web/components/cortex/CortexLogo.tsx，不從這裡產生。
+# 分頁圖示跟著系統深淺色：深色時整組提亮一階（和 CortexLogo.tsx 同一組顏色）
+DARK = {"#BDB3FF": "#DAD4FF", "#8B7BFF": "#A99DFF", "#4B3BD6": "#7566F0", "#2A1F8F": "#5142D8"}
+dark = "".join(f'[fill="{a}"]{{fill:{b}}}[stroke="{a}"]{{stroke:{b}}}' for a, b in DARK.items())
+(web / "public/favicon.svg").write_text(svg(f"{x} {y} {s} {s}", f"<style>@media (prefers-color-scheme:dark){{{dark}}}</style>" + body))
 tmp = pathlib.Path(tempfile.mkdtemp())
 (tmp / "bare.svg").write_text(svg(f"{x} {y} {s} {s}", body, ' fill="none" width="1024" height="1024"'))
 pad = s * 0.22  # 白底版四周留白

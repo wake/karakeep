@@ -1,9 +1,2 @@
-import KarakeepFull from "@/public/icons/karakeep-full.svg";
-
-export default function KarakeepLogo({ height }: { height: number }) {
-  return (
-    <span className="flex items-center">
-      <KarakeepFull height={height} className={`fill-foreground`} />
-    </span>
-  );
-}
+// cortex: 換成自己的標誌，元件名稱照舊，用到它的頁面都不用改。
+export { default } from "@/components/cortex/CortexLogo";

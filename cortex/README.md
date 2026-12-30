@@ -51,7 +51,7 @@ git push --force-with-lease origin cortex
 
 ### 名稱與 logo
 
-- **logo**：`cortex/brand/mark-*.svg` 是原始檔，`python3 cortex/brand/build.py <名稱>` 產生頁首 logo、favicon 與各尺寸圖示，直接蓋掉上游在 `apps/web/public/`、`apps/web/app/apple-icon.png` 的檔案（產物要 commit）。
+- **logo**：`cortex/brand/mark-*.svg` 是原始檔，`python3 cortex/brand/build.py <名稱>` 產生 favicon 與各尺寸圖示，直接蓋掉上游在 `apps/web/public/`、`apps/web/app/apple-icon.png` 的檔案（產物要 commit）。頁首與登入頁的標誌是元件 `apps/web/components/cortex/CortexLogo.tsx`（深淺色各一組顏色），`KarakeepIcon.tsx` 改成轉出它。
 - **站名**：`cortex/brand/rename.sh` 在建映像檔時把畫面上的 Karakeep 換成 Cortex，`docker/Dockerfile` 多兩行呼叫它；原始碼本身不改。
 
 ### Mac 桌面程式
