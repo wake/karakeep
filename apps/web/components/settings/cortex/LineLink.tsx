@@ -28,12 +28,16 @@ export function LineLink() {
       return result.data;
     },
   });
-  const linked = accounts.data?.some((a) => a.providerId === PROVIDER_ID);
+  const line = accounts.data?.find((a) => a.providerId === PROVIDER_ID);
+  const linked = !!line;
 
   const mutator = useMutation({
     mutationFn: async () => {
-      const result = linked
-        ? await authClient.unlinkAccount({ providerId: PROVIDER_ID })
+      const result = line
+        ? await authClient.unlinkAccount({
+            providerId: PROVIDER_ID,
+            accountId: line.id,
+          })
         : // Redirects to LINE, and LINE sends the browser back here.
           await authClient.linkSocial({
             provider: PROVIDER_ID,
