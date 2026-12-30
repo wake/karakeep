@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import { ChangePassword } from "@/components/settings/ChangePassword";
+import { LineLink } from "@/components/settings/cortex/LineLink";
 import { DeleteAccount } from "@/components/settings/DeleteAccount";
 import { SettingsPage } from "@/components/settings/SettingsPage";
 import UserDetails from "@/components/settings/UserDetails";
 import { useTranslation } from "@/lib/i18n/server";
+import { LINE_ENABLED } from "@/server/cortex/line";
 
 export async function generateMetadata(): Promise<Metadata> {
   // oxlint-disable-next-line rules-of-hooks
@@ -23,6 +25,7 @@ export default async function InfoPage() {
     >
       <UserDetails />
       <ChangePassword />
+      {LINE_ENABLED && <LineLink />}
       <DeleteAccount />
     </SettingsPage>
   );

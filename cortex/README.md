@@ -1,0 +1,49 @@
+# cortex
+
+這個 fork 是 `cortex.mserv.app` 用的 Karakeep。
+
+## 分支
+
+| 分支 | 內容 |
+|---|---|
+| `main` | 跟上游 `karakeep-app/karakeep` 的 `main` 一致，不放自己的東西 |
+| `cortex` | 某一個上游發行版（tag）加上我們自己的 commit，正式站從這裡建置 |
+
+`cortex` 上的每一個功能是一個 commit，升級時整串重新疊到新的 tag 上。
+
+## 怎麼寫修改
+
+Karakeep 的 plugin（`packages/plugins`）只涵蓋儲存、搜尋、佇列、限流、向量庫，能用它做的就用它。
+其他的照這個規則，讓升級時的衝突面最小：
+
+- 自己的程式放在名稱是 `cortex` 的目錄下的新檔案（例如 `apps/web/server/cortex/`）。
+- 上游的檔案只插入 import 與一行呼叫，不改寫既有邏輯。
+- 設定用自己的環境變數，在自己的檔案裡讀 `process.env`，不動 `packages/shared/config.ts`。
+
+## 目前的修改
+
+### LINE 登入（綁定既有帳號）
+
+流程：密碼登入 → 設定 → 使用者資訊 → 綁定 LINE → 之後登入頁可以用 LINE 登入。
+沒綁定過的 LINE 帳號不能登入，也不會建立新使用者。
+
+| 檔案 | 性質 |
+|---|---|
+| `apps/web/server/cortex/line.ts` | 新檔：LINE 的 OAuth 設定、放行的端點、綁定規則 |
+| `apps/web/components/settings/cortex/LineLink.tsx` | 新檔：設定頁的綁定／解除綁定 |
+| `apps/web/server/auth.ts` | 上游檔案，四處插入（import、放行端點、provider、綁定規則） |
+| `apps/web/app/settings/info/page.tsx` | 上游檔案，三行插入 |
+
+環境變數：`LINE_CHANNEL_ID`、`LINE_CHANNEL_SECRET`（兩個都有才啟用）、`OAUTH_PROVIDER_NAME=LINE`（登入按鈕的文字）。
+LINE 後台的回呼網址：`<NEXTAUTH_URL>/api/auth/callback/custom`。
+
+## 升級上游
+
+```sh
+cortex/update.sh v0.37.0        # 把 cortex 的 commit 疊到新的 tag 上，有衝突就在這裡解
+git push --force-with-lease origin cortex
+```
+
+然後在 mserv 上：把 `/srv/cortex/docker-compose.yml` 換成新版的官方檔、改 `.env` 的 `KARAKEEP_VERSION`，再跑 `/srv/cortex/build.sh`。
+
+`main` 要同步的話：`gh repo sync wake/karakeep`。

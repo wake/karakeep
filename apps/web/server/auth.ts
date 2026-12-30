@@ -1,6 +1,11 @@
 import { cache } from "react";
 import { TURNSTILE_TOKEN_HEADER } from "@/lib/auth/constants";
 import { getClientIp } from "@/server/clientIp";
+import {
+  CORTEX_ALLOWED_PATHS,
+  cortexAccountLinking,
+  lineOAuthConfig,
+} from "@/server/cortex/line";
 import { createId } from "@paralleldrive/cuid2";
 import { count } from "drizzle-orm";
 import { headers } from "next/headers";
@@ -65,6 +70,7 @@ const ALLOWED_PATHS = new Set([
   "/change-password",
   "/sign-in/social",
   "/callback/:id",
+  ...CORTEX_ALLOWED_PATHS,
 ]);
 
 const PASSWORD_PATHS = new Set([
@@ -412,7 +418,7 @@ function createOAuthConfig(): GenericOAuthConfig | null {
   };
 }
 
-const oauthConfig = createOAuthConfig();
+const oauthConfig = lineOAuthConfig() ?? createOAuthConfig();
 
 export const oauthProviders = oauthConfig
   ? [{ id: CUSTOM_OAUTH_PROVIDER_ID, name: serverConfig.auth.oauth.name }]
@@ -535,6 +541,7 @@ export const auth = betterAuth({
         .allowDangerousEmailAccountLinking
         ? [CUSTOM_OAUTH_PROVIDER_ID]
         : [],
+      ...cortexAccountLinking,
     },
   },
   verification: { modelName: "verificationToken" },
