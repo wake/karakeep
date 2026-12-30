@@ -26,12 +26,13 @@ Karakeep 的 plugin（`packages/plugins`）只涵蓋儲存、搜尋、佇列、�
 
 流程：密碼登入 → 設定 → 使用者資訊 → 綁定 LINE → 之後登入頁可以用 LINE 登入。
 沒綁定過的 LINE 帳號不能登入，也不會建立新使用者。
+每次綁定或用 LINE 登入，頭像都會換成 LINE 的頭像（存的是 LINE 的圖片網址）。
 
 | 檔案 | 性質 |
 |---|---|
 | `apps/web/server/cortex/line.ts` | 新檔：LINE 的 OAuth 設定、放行的端點、綁定規則 |
 | `apps/web/components/settings/cortex/LineLink.tsx` | 新檔：設定頁的綁定／解除綁定 |
-| `apps/web/server/auth.ts` | 上游檔案，四處插入（import、放行端點、provider、綁定規則） |
+| `apps/web/server/auth.ts` | 上游檔案，五處插入（import、放行端點、provider、綁定規則、帳號建立後的 hook） |
 | `apps/web/app/settings/info/page.tsx` | 上游檔案，三行插入 |
 
 環境變數：`LINE_CHANNEL_ID`、`LINE_CHANNEL_SECRET`（兩個都有才啟用）、`OAUTH_PROVIDER_NAME=LINE`（登入按鈕的文字）。

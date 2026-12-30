@@ -1,7 +1,11 @@
 // cortex: LINE Login, bound to an existing account from the settings page.
 // Not part of upstream Karakeep. See cortex/README.md.
+import { and, eq } from "drizzle-orm";
+
 import type { GenericOAuthConfig } from "better-auth/plugins";
 
+import { db } from "@karakeep/db";
+import { accounts, users } from "@karakeep/db/schema";
 import serverConfig from "@karakeep/shared/config";
 
 // Upstream's provider id, so the callback url and the sign-in button are reused.
@@ -24,6 +28,55 @@ export const cortexAccountLinking = LINE_ENABLED
   ? { allowDifferentEmails: true, trustedProviders: [PROVIDER_ID] }
   : {};
 
+interface LineProfile {
+  userId?: string;
+  displayName?: string;
+  pictureUrl?: string;
+}
+
+async function fetchLineProfile(
+  accessToken: string | null | undefined,
+): Promise<LineProfile | null> {
+  if (!accessToken) {
+    return null;
+  }
+  const res = await fetch("https://api.line.me/v2/profile", {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+  return res.ok ? ((await res.json()) as LineProfile) : null;
+}
+
+// The avatar follows LINE's on every bind and sign-in. `users.image` takes an
+// external url as is.
+// shortcut: a previously uploaded avatar stays behind as an unused asset, clean it up if that ever adds up.
+async function setAvatar(userId: string, pictureUrl: string | undefined) {
+  if (!pictureUrl) {
+    return;
+  }
+  try {
+    await db
+      .update(users)
+      .set({ image: pictureUrl })
+      .where(eq(users.id, userId));
+  } catch (e) {
+    // An avatar must never fail a sign-in (e.g. a read-only database).
+    console.error("cortex: failed to update the avatar from LINE:", e);
+  }
+}
+
+// Binding: the account row only exists once better-auth has created it.
+export async function onAccountCreated(account: {
+  providerId: string;
+  userId: string;
+  accessToken?: string | null;
+}) {
+  if (!LINE_ENABLED || account.providerId !== PROVIDER_ID) {
+    return;
+  }
+  const profile = await fetchLineProfile(account.accessToken).catch(() => null);
+  await setAvatar(account.userId, profile?.pictureUrl);
+}
+
 export function lineOAuthConfig(): GenericOAuthConfig | null {
   if (!clientId || !clientSecret) {
     return null;
@@ -44,22 +97,23 @@ export function lineOAuthConfig(): GenericOAuthConfig | null {
     disableSignUp: true,
     accountSubject: ({ profile }) => String(profile.sub ?? ""),
     async getUserInfo(tokens) {
-      if (!tokens.accessToken) {
+      const profile = await fetchLineProfile(tokens.accessToken);
+      if (!profile?.userId) {
         return null;
       }
-      const res = await fetch("https://api.line.me/v2/profile", {
-        headers: { Authorization: `Bearer ${tokens.accessToken}` },
-      });
-      if (!res.ok) {
-        return null;
-      }
-      const profile = (await res.json()) as {
-        userId?: string;
-        displayName?: string;
-        pictureUrl?: string;
-      };
-      if (!profile.userId) {
-        return null;
+      // Sign-in: the account is already bound, so its owner is known here.
+      const [owner] = await db
+        .select({ userId: accounts.userId })
+        .from(accounts)
+        .where(
+          and(
+            eq(accounts.providerId, PROVIDER_ID),
+            eq(accounts.accountId, profile.userId),
+          ),
+        )
+        .limit(1);
+      if (owner) {
+        await setAvatar(owner.userId, profile.pictureUrl);
       }
       return {
         sub: profile.userId,

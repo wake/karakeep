@@ -5,6 +5,7 @@ import {
   CORTEX_ALLOWED_PATHS,
   cortexAccountLinking,
   lineOAuthConfig,
+  onAccountCreated,
 } from "@/server/cortex/line";
 import { createId } from "@paralleldrive/cuid2";
 import { count } from "drizzle-orm";
@@ -578,6 +579,7 @@ export const auth = betterAuth({
         before: async () => {
           assertWritesAllowed();
         },
+        after: onAccountCreated,
       },
     },
     session: {
