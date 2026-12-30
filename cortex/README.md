@@ -48,3 +48,7 @@ git push --force-with-lease origin cortex
 然後在 mserv 上：把 `/srv/cortex/docker-compose.yml` 換成新版的官方檔、改 `.env` 的 `KARAKEEP_VERSION`，再跑 `/srv/cortex/build.sh`。
 
 `main` 要同步的話：`gh repo sync wake/karakeep`。
+
+### Mac 桌面程式
+
+`cortex/shell/`：Tauri 2 的分頁殼，載入正式站，說明見該目錄的 README。和網頁程式無關，不進映像檔。

@@ -1,0 +1,6 @@
+{
+  "identifier": "tabbar",
+  "description": "只給本機的分頁列：拖曳視窗。Cortex（遠端）視圖沒有任何權限。",
+  "webviews": ["tabbar"],
+  "permissions": ["core:window:allow-start-dragging"]
+}

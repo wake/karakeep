@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<title>分頁列</title>
+<style>
+  /* 中性灰階配 logo 的靛紫，明暗跟系統 */
+  :root { color-scheme: light dark; --side: #f4f4f5; --panel: #e9e9ec; --panel-2: #ffffff; --line: #e1e1e6; --text: #27272a; --dim: #71717a; --accent: #4b3bd6; }
+  @media (prefers-color-scheme: dark) { :root { --side: #0b0b0f; --panel: #17171c; --panel-2: #26262e; --line: #26262e; --text: #e4e4e7; --dim: #8b8b96; --accent: #a99dff; } }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; overflow: hidden; }
+  body { background: var(--side); color: var(--text); font: 13px/1 system-ui, "PingFang TC", "Noto Sans TC", sans-serif; user-select: none; -webkit-user-select: none; cursor: default; }
+  /* shortcut: 左邊 84px 留給紅綠燈，全螢幕時紅綠燈不在也照留；在意再聽全螢幕事件 */
+  #bar { display: flex; align-items: center; gap: 4px; height: 100%; padding: 0 10px 0 84px; border-bottom: 1px solid var(--line); }
+  #tabs { display: contents; }
+  .tab { display: flex; align-items: center; flex: 0 1 200px; min-width: 0; height: 28px; border-radius: 6px; }
+  .tab:hover { background: var(--panel); }
+  .tab[aria-selected="true"] { background: var(--panel-2); color: var(--accent); font-weight: 600; }
+  .tab.dragging { position: relative; z-index: 1; background: var(--panel-2); box-shadow: 0 2px 10px rgba(0, 0, 0, .25); }
+  button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: default; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .name { flex: 1; min-width: 0; height: 100%; padding: 0 4px 0 12px; text-align: left; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .x, #new { flex: none; width: 20px; height: 20px; border-radius: 4px; color: var(--dim); font-size: 15px; line-height: 20px; }
+  .x { margin-right: 4px; visibility: hidden; }
+  .tab:hover .x, .tab[aria-selected="true"] .x, .x:focus-visible { visibility: visible; }
+  .x:hover, #new:hover { background: var(--line); color: var(--text); }
+  #find { margin-left: auto; width: 200px; height: 26px; padding: 0 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; color: var(--text); font: inherit; }
+  #new { width: 26px; height: 26px; font-size: 17px; line-height: 26px; }
+</style>
+<div id="bar" data-tauri-drag-region>
+  <div id="tabs" role="tablist"></div>
+  <button id="new" type="button" title="新分頁 (⌘T)" aria-label="新分頁">+</button>
+  <input id="find" type="search" placeholder="尋找（Enter 下一個、Esc 關閉）" aria-label="在頁面中尋找" hidden>
+</div>
+<script src="tabbar.js"></script>
