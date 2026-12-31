@@ -89,7 +89,8 @@ Chrome 不允許網站直接安裝商店以外的擴充功能，所以只能做�
 ### 新進／已讀
 
 - 旁掛服務 `GET|POST /cortex-ext/api/read`：`{base, read:[書籤 id]}`。`base` 是該使用者第一次問的時間，之前的書籤都算已讀；`POST {ids}` 加入已讀（只留最近 5000 筆）。
-- `inject.js` 最後一段：每 15 秒（頁面在背景時 60 秒）看最新的書籤（最多 200 筆），有新的就請頁面的 React Query client 重抓書籤查詢（從 DOM 的 fiber 找到它；找不到時退回發「視窗回到前景」的事件，那要等資料過期，最慢約一分鐘）。
+- 即時通知：`GET /cortex-ext/api/events`（SSE）。旁掛服務每 0.3 秒看 Karakeep 資料庫檔（唯讀掛在 `/karakeep`）的修改時間與大小，有變動就送 `change`（每 0.5 秒最多一次），每 15 秒送 `ping`。頁面收到 `change` 才去查。
+- `inject.js` 最後一段：收到通知時（備援：長連線活著每 60 秒，否則每 15 秒）看最新的書籤（最多 200 筆），有新的就請頁面的 React Query client 重抓書籤查詢（從 DOM 的 fiber 找到它；找不到時退回發「視窗回到前景」的事件，那要等資料過期，最慢約一分鐘）。
 - 未讀的卡片加 `data-cx-unread="new"`（實心點）；視窗有焦點、卡片過半在畫面上約 1.4 秒就算已讀，變成 `seen`（空心點），換頁後消失。
 - 未讀數寫在標題最前面「(3) 頁名 | 站名」。Mac 殼（0.1.8 起）讀這個數字顯示在 Dock，分頁列上不顯示。
 - 測試：`cortex/ext/test/unread.mjs`（用法同 `sidebar.mjs`；`EXT=<目錄> sh run.sh` 可以掛還沒上線的檔案）。

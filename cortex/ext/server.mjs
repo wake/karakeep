@@ -1,7 +1,7 @@
 // Cortex 的旁掛服務：送出注入用的程式與樣式，並保存 Karakeep 沒有的資料（目前只有清單順序）。
 // 目前保存：清單順序、清單的 Lucide 圖示。
 // 沒有外部套件，用 Node 內建的 http 與 sqlite。Karakeep 透過 next.config 的 rewrite 把 /cortex-ext/* 轉到這裡。
-import { readdir, readFile } from "node:fs/promises";
+import { readdir, readFile, stat } from "node:fs/promises";
 import http from "node:http";
 import { DatabaseSync } from "node:sqlite";
 
@@ -20,6 +20,23 @@ const DOCS = {
   "/cortex-ext/api/list-order": { table: "list_order", key: "order", empty: [], ok: (v) => Array.isArray(v) && v.length <= 5000 && v.every(ID) },
   "/cortex-ext/api/list-icons": { table: "list_icon", key: "icons", empty: {}, ok: (v) => v && typeof v === "object" && !Array.isArray(v) && Object.keys(v).length <= 5000 && Object.entries(v).every(([k, n]) => ID(k) && ICON.test(n)) },
 };
+
+// 即時通知：頁面開一條長連線（SSE）等在這裡；Karakeep 的資料庫檔一有變動就叫它們「去看一下」。
+// 只看檔案的修改時間與大小（唯讀掛載在 KARAKEEP_DATA），不開資料庫、不依賴它的結構。沒掛就只有心跳，頁面會退回定時檢查。
+const KK_DATA = process.env.KARAKEEP_DATA ?? "/karakeep";
+const listeners = new Set();
+const tell = (text) => { for (const res of listeners) res.write(text); };
+const stamp = async () => (await Promise.all(["db.db", "db.db-wal"].map((f) => stat(`${KK_DATA}/${f}`).then((s) => `${s.mtimeMs}:${s.size}`, () => "-")))).join("|");
+let last = await stamp(), told = 0, owed = null;
+setInterval(async () => {
+  const now = await stamp();
+  if (now === last) return;
+  last = now;
+  // 連續的寫入合併：最多每 0.5 秒通知一次，最後一次變動一定會送到
+  const wait = Math.max(0, told + 500 - Date.now());
+  owed ??= setTimeout(() => { owed = null; told = Date.now(); tell("data: change\n\n"); }, wait);
+}, 300);
+setInterval(() => tell("data: ping\n\n"), 15_000);
 
 const FILES = { "/cortex-ext/inject.js": "text/javascript", "/cortex-ext/inject.css": "text/css" };
 // Lucide 圖示（lucide-static，ISC 授權）放在 ./lucide/icons，不進 repo，取得方式見 cortex/README.md
@@ -75,6 +92,16 @@ http
       if (icon && iconNames.includes(icon[1])) {
         const svg = await readFile(`${DIR}/lucide/icons/${icon[1]}.svg`);
         return res.writeHead(200, { "content-type": "image/svg+xml", "cache-control": "public, max-age=31536000, immutable" }).end(svg);
+      }
+      if (path === "/cortex-ext/api/events" && req.method === "GET") {
+        if (!(await userId(req))) return send(res, 401, { error: "unauthorized" });
+        if (listeners.size >= 200) return send(res, 503, { error: "too many listeners" });
+        // no-transform 與 x-accel-buffering：請中間的轉送層不要壓縮或攢著不送
+        res.writeHead(200, { "content-type": "text/event-stream; charset=utf-8", "cache-control": "no-cache, no-transform", "x-accel-buffering": "no" });
+        res.write("data: ping\n\n");
+        listeners.add(res);
+        req.on("close", () => listeners.delete(res));
+        return;
       }
       if (path === "/cortex-ext/api/read") {
         const id = await userId(req);

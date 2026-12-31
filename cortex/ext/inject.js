@@ -13,7 +13,7 @@
   setWidth(+LS.getItem("cx-sb-w") || 0);
   root.classList.toggle("cx-compact", LS.getItem("cx-compact") === "1");
 
-  const CX_VERSION = "0.1.0"; // 注入層＋旁掛服務的版本，每次上線改這裡（顯示在側欄底部）
+  const CX_VERSION = "0.1.1"; // 注入層＋旁掛服務的版本，每次上線改這裡（顯示在側欄底部）
   const el = (tag, id, html = "") => Object.assign(document.createElement(tag), { id, innerHTML: html });
   const handle = el("div", "cx-resize");
   const toggle = el("button", "cx-compact-toggle",
@@ -342,6 +342,18 @@
   const watching = () => document.visibilityState === "visible" && document.hasFocus();
   let unread = new Set(), seen = new Set(), sending = new Set(), newest = null, where = location.pathname;
   const inView = new Set(), dwell = new Map();
+  let events = null, beat = 0, busy = false, again = false;
+  // 一次只跑一個檢查；跑的途中又被叫到就結束後再跑一次
+  const check = () => {
+    if (busy) return void (again = true);
+    busy = true;
+    poll().finally(() => { busy = false; if (again) { again = false; check(); } });
+  };
+  // 長連線：伺服器在資料庫有變動時說一聲，這裡才去查。每 15 秒有一個心跳，用來判斷連線還活著。
+  const listen = () => {
+    events = new EventSource("/cortex-ext/api/events");
+    events.onmessage = (e) => { beat = Date.now(); if (e.data === "change") check(); };
+  };
 
   // 有新書籤時讓頁面重新抓書籤：從畫面上找到頁面自己的資料層（React Query 的 client），請它重抓書籤查詢。
   // 找不到（上游改了結構）就退回「假裝視窗回到前景」，那只會重抓超過 60 秒的資料，所以隔一會再發兩次。
@@ -374,6 +386,7 @@
       if (newest !== null && top !== newest) nudge();
       newest = top;
       mark();
+      if (!events) listen();
     } catch { /* 未登入或暫時連不上：下次再試 */ }
   }
 
@@ -436,8 +449,9 @@
     new MutationObserver(later).observe(document.body, { childList: true, subtree: true });
     new MutationObserver(later).observe(document.head, { childList: true, subtree: true, characterData: true });
     setInterval(tick, 700);
-    (function loop() { poll().finally(() => setTimeout(loop, document.visibilityState === "visible" ? 15_000 : 60_000)); })();
-    document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && poll());
+    // 定時檢查只是備援：長連線活著（40 秒內有心跳）就每分鐘一次，否則每 15 秒
+    (function loop() { check(); setTimeout(loop, document.visibilityState !== "visible" || Date.now() - beat < 40_000 ? 60_000 : 15_000); })();
+    document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && check());
   }
   if (document.body) start();
   else document.addEventListener("DOMContentLoaded", start);

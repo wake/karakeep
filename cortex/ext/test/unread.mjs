@@ -27,11 +27,18 @@ await page.waitForTimeout(2500);
 assert.equal(await marks(), "", "原有的書籤不該有未讀記號");
 assert.doesNotMatch(await page.title(), /^\(/);
 
+// 長連線：經過網站的轉送層也要即時；閒置時不該自己一直觸發（檢查不會寫資料庫）
+await ev(() => { window.__ev = []; const es = new EventSource("/cortex-ext/api/events"); es.onmessage = (e) => window.__ev.push(e.data); });
+await page.waitForTimeout(6000);
+const idle = await ev(() => window.__ev.splice(0));
+console.log("閒置 6 秒收到:", idle.join(","));
+assert.ok(idle.includes("ping"), "連上就該收到心跳（沒收到＝被轉送層攢住）");
+assert.ok(!idle.includes("change"), "閒置時不該有變動通知");
 await ev(() => { document.hasFocus = () => false; }); // 視窗沒有焦點
 await api("/api/v1/bookmarks", "POST", { type: "text", text: "new A" });
 await api("/api/v1/bookmarks", "POST", { type: "text", text: "new B" });
 console.log("找得到頁面的資料層:", await ev(() => { const n = document.querySelector("aside"); let f = n[Object.keys(n).find((k) => k.startsWith("__reactFiber$"))]; for (; f; f = f.return) if (f.memoizedProps?.client?.invalidateQueries) return true; return false; }));
-await until("新書籤自動出現並標成未讀（沒有重新整理）", async () => (await marks()) === "new,new", 25000);
+await until("新書籤自動出現並標成未讀（沒有重新整理）", async () => (await marks()) === "new,new", 4000); // 靠長連線，不是定時檢查
 assert.match(await page.title(), /^\(2\) /);
 await page.waitForTimeout(3000);
 assert.equal(await marks(), "new,new", "沒有焦點時不該變已讀");
