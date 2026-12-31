@@ -23,17 +23,20 @@ const FILES = { "/cortex-ext/inject.js": "text/javascript", "/cortex-ext/inject.
 // Lucide 圖示（lucide-static，ISC 授權）放在 ./lucide/icons，不進 repo，取得方式見 cortex/README.md
 const iconNames = await readdir(DIR + "/lucide/icons").then((f) => f.filter((n) => n.endsWith(".svg")).map((n) => n.slice(0, -4)), () => []);
 
-// 使用者是誰由 Karakeep 判斷：把瀏覽器帶來的 cookie 原樣拿去問它。
-const seen = new Map(); // cookie → { id, until }
+// 使用者是誰由 Karakeep 判斷：把帶來的身分原樣拿去問它。
+// 瀏覽器帶 cookie；手機 App 沒有 cookie，帶的是 API key（Authorization: Bearer）。
+const seen = new Map(); // 身分 → { id, until }
 async function userId(req) {
-  const cookie = req.headers.cookie;
-  if (!cookie) return null;
-  const hit = seen.get(cookie);
+  const { authorization, cookie } = req.headers;
+  const headers = authorization ? { authorization } : cookie ? { cookie } : null;
+  if (!headers) return null;
+  const who = authorization || cookie;
+  const hit = seen.get(who);
   if (hit && hit.until > Date.now()) return hit.id;
-  const res = await fetch(`${KARAKEEP}/api/v1/users/me`, { headers: { cookie } });
+  const res = await fetch(`${KARAKEEP}/api/v1/users/me`, { headers });
   const id = res.ok ? (await res.json()).id : null;
   if (seen.size > 500) seen.clear();
-  if (id) seen.set(cookie, { id, until: Date.now() + 60_000 });
+  if (id) seen.set(who, { id, until: Date.now() + 60_000 });
   return id;
 }
 
