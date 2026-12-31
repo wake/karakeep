@@ -209,6 +209,16 @@ fn tabs_state(view: Webview, state: Shared) -> serde_json::Value {
 }
 #[tauri::command]
 fn tab_new(view: Webview, app: AppHandle) { if from_bar(&view) { let _ = open_tab(&app, HOME); } }
+/// 把連結拖到分頁列：Cortex的網址開成新分頁並切過去，其他 http(s) 交給系統瀏覽器（和點連結同一套規則）。
+#[tauri::command]
+fn tab_open(view: Webview, app: AppHandle, url: String) {
+    if !from_bar(&view) { return }
+    if url.starts_with(HOME) {
+        if let Err(e) = open_tab(&app, &url) { eprintln!("開不了新分頁: {e}") }
+    } else if url.parse::<Url>().is_ok_and(|u| matches!(u.scheme(), "http" | "https")) {
+        let _ = std::process::Command::new("open").arg(&url).spawn();
+    }
+}
 #[tauri::command]
 fn tab_select(view: Webview, app: AppHandle, index: usize) { if from_bar(&view) { select(&app, index) } }
 #[tauri::command]
@@ -231,7 +241,7 @@ fn find_done(view: Webview, app: AppHandle) { if from_bar(&view) { focus_active(
 fn main() {
     tauri::Builder::default()
         .manage(Mutex::new(Tabs::default()))
-        .invoke_handler(tauri::generate_handler![tabs_state, tab_new, tab_select, tab_close, tab_move, find, find_done])
+        .invoke_handler(tauri::generate_handler![tabs_state, tab_new, tab_open, tab_select, tab_close, tab_move, find, find_done])
         .menu(|app| {
             let menu = Menu::default(app)?;
             // 內建 File 選單的 ⌘W 是關視窗，換成我們自己的分頁選單。
@@ -266,6 +276,10 @@ fn main() {
                 tabs.append(&MenuItem::with_id(app, format!("go-{n}"), text, true, Some(format!("CmdOrCtrl+{n}")))?)?;
             }
             menu.insert(&tabs, 1)?;
+            // 程式選單（第一個）加上「設定…」，macOS 慣例的 ⌘,
+            if let Some(first) = menu.items()?.first().and_then(|i| i.as_submenu().cloned()) {
+                first.insert(&MenuItem::with_id(app, "settings", "設定…", true, Some("CmdOrCtrl+Comma"))?, 1)?;
+            }
             for item in menu.items()? {
                 let Some(sub) = item.as_submenu() else { continue };
                 match sub.text()?.as_str() {
@@ -305,6 +319,13 @@ fn main() {
                     let url = app.state::<Mutex<Tabs>>().inner().lock().unwrap().closed.pop();
                     if let Some(url) = url { let _ = open_tab(app, &url); }
                 }
+                "settings" => {
+                    let url = format!("{HOME}settings/info");
+                    match (&view, url.parse::<Url>()) {
+                        (Some(view), Ok(u)) => { let _ = view.navigate(u); }
+                        _ => { let _ = open_tab(app, &url); }
+                    }
+                }
                 "next" => step(app, 1),
                 "prev" => step(app, -1),
                 "go-9" => select(app, len.saturating_sub(1)),
@@ -332,7 +353,8 @@ fn main() {
         .setup(|app| {
             let app = app.handle();
             let window = WindowBuilder::from_config(app, &app.config().app.windows[0])?.build()?;
-            window.add_child(WebviewBuilder::new(BAR, WebviewUrl::App("index.html".into())), LogicalPosition::new(0.0, 0.0), LogicalSize::new(1280.0, BAR_HEIGHT))?;
+            // 關掉 Tauri 內建的檔案拖放處理，分頁列才收得到從頁面拖過來的連結（HTML5 drop）。
+            window.add_child(WebviewBuilder::new(BAR, WebviewUrl::App("index.html".into())).disable_drag_drop_handler(), LogicalPosition::new(0.0, 0.0), LogicalSize::new(1280.0, BAR_HEIGHT))?;
             let saved: serde_json::Value = std::fs::read_to_string(state_file(app)).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
             let urls = saved["tabs"].as_array().map(|a| a.iter().filter_map(|u| u.as_str().map(String::from)).collect()).unwrap_or_default();
             for url in restorable(urls) {

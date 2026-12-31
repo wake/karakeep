@@ -74,3 +74,16 @@ find.onkeydown = (e) => {
   if (e.key === "Enter") window.findStep(e.shiftKey);
   if (e.key === "Escape") { find.hidden = true; invoke("find_done"); }
 };
+
+// 從頁面把連結拖到分頁列：開成新分頁。網址怎麼處理由 Rust 那邊決定（只有 Cortex 的才開在這裡）。
+addEventListener("dragover", (e) => {
+  if (![...e.dataTransfer.types].some((t) => t === "text/uri-list" || t === "text/plain")) return;
+  e.preventDefault();
+  e.dataTransfer.dropEffect = "link";
+});
+addEventListener("drop", (e) => {
+  e.preventDefault();
+  const text = e.dataTransfer.getData("text/uri-list") || e.dataTransfer.getData("text/plain");
+  const url = text.split(/\r?\n/).map((l) => l.trim()).find((l) => /^https?:\/\//.test(l));
+  if (url) invoke("tab_open", { url });
+});

@@ -23,7 +23,7 @@
   const ghost = el("div", "cx-drag-ghost");
 
   // ── 資料：清單（Karakeep）、每個清單的書籤數（Karakeep）、順序（自己的資料庫） ──
-  let lists = [], stats = new Map(), order = null, ownedRoot = null, loadedAt = 0, loading = false;
+  let lists = [], stats = new Map(), order = null, icons = {}, iconNames = null, ownedRoot = null, loadedAt = 0, loading = false;
   const api = async (url, init) => {
     const res = await fetch(url, { credentials: "same-origin", ...init });
     const data = await res.json().catch(() => ({}));
@@ -35,14 +35,16 @@
     if (loading) return;
     loading = true;
     try {
-      const [l, s, o] = await Promise.all([
+      const [l, s, o, ic] = await Promise.all([
         api("/api/v1/lists"),
         api("/api/trpc/lists.stats"),
         order ? null : api("/cortex-ext/api/list-order").catch(() => ({ order: [] })),
+        order ? null : api("/cortex-ext/api/list-icons").catch(() => ({ icons: {} })),
       ]);
       lists = l.lists.filter((x) => !x.userRole || x.userRole === "owner");
       stats = new Map(s.result.data.json.stats);
       if (o) order = o.order;
+      if (ic) icons = ic.icons;
       loadedAt = Date.now();
       apply();
     } catch { /* 沒登入或暫時失敗：維持 Karakeep 原本的樣子 */ } finally { loading = false; }
@@ -79,6 +81,9 @@
     toggle.style.top = fr.top + pad + (fr.height - pad) / 2 - 14 + "px";
     for (const a of aside.querySelectorAll(":scope > div:first-child > ul > li a")) a.title ||= a.textContent.trim();
     if (!ownedRoot || !order) return;
+    // 清單頁的大圖示
+    const here = location.pathname.match(/^\/dashboard\/lists\/([^/]+)$/)?.[1];
+    setIcon(document.querySelector("main span.size-16.text-4xl"), here && icons[here]);
 
     const pos = new Map(order.map((id, i) => [id, i]));
     const kids = new Map();
@@ -89,11 +94,59 @@
       wrap.style.order = pos.get(id) ?? 100000;
       wrap.parentElement.classList.add("cx-kids");
       // 父清單的數字改成含所有子清單。shortcut: 同一筆書籤同時在父子清單會算兩次，要精確得由伺服器去重。
+      const emoji = li.querySelector("span.text-lg");
+      setIcon(emoji, icons[id]);
+      if (emoji) emoji.title = "右鍵更換圖示";
       const count = li.querySelector("span.font-light");
       if (count && kids.has(id) && stats.size) count.dataset.cxTotal = total(id, kids);
       else if (count) delete count.dataset.cxTotal;
     }
   }
+
+  // ── 清單圖示：Karakeep 只有 emoji，這裡可以另外指定一個 Lucide 圖示（存自己的資料庫） ──
+  function setIcon(span, name) {
+    if (!span) return;
+    if (!name) return delete span.dataset.cxIcon;
+    span.dataset.cxIcon = name;
+    span.style.setProperty("--cx-icon", `url(/cortex-ext/icons/${name}.svg)`);
+  }
+  const picker = el("div", "cx-icon-picker", '<input type="search" placeholder="搜尋 Lucide 圖示（英文，例如 film、book）" aria-label="搜尋圖示"><div></div>');
+  const closePicker = () => { picker.style.display = "none"; picker.dataset.id = ""; };
+  function renderPicker() {
+    const q = picker.firstChild.value.trim().toLowerCase();
+    const hits = (iconNames ?? []).filter((n) => n.includes(q)).slice(0, 144);
+    picker.lastChild.replaceChildren(
+      Object.assign(el("button", ""), { type: "button", textContent: "改回 emoji", className: "cx-reset", onclick: () => choose(null) }),
+      ...hits.map((n) => {
+        const b = Object.assign(el("button", ""), { type: "button", title: n, ariaLabel: n, onclick: () => choose(n) });
+        b.style.setProperty("--cx-icon", `url(/cortex-ext/icons/${n}.svg)`);
+        return b;
+      }),
+    );
+  }
+  async function choose(name) {
+    const id = picker.dataset.id, next = { ...icons };
+    if (name) next[id] = name; else delete next[id];
+    closePicker();
+    try { await api("/cortex-ext/api/list-icons", json("PUT", { icons: next })); } catch (e) { return alert("圖示儲存失敗：" + e.message); }
+    icons = next;
+    apply();
+  }
+  picker.firstChild.addEventListener("input", renderPicker);
+  document.addEventListener("contextmenu", async (e) => {
+    const span = e.target instanceof Element && e.target.closest("span.text-lg");
+    const a = span && ownedRoot?.contains(span) && span.closest("li")?.querySelector('a[href^="/dashboard/lists/"]');
+    if (!a) return;
+    e.preventDefault();
+    iconNames ??= await api("/cortex-ext/icons.json").catch(() => []);
+    picker.dataset.id = idOf(a);
+    Object.assign(picker.style, { display: "", left: clamp(e.clientX, 8, innerWidth - 348) + "px", top: clamp(e.clientY, 8, innerHeight - 348) + "px" });
+    picker.firstChild.value = "";
+    renderPicker();
+    picker.firstChild.focus();
+  });
+  document.addEventListener("pointerdown", (e) => { if (picker.dataset.id && !picker.contains(e.target)) closePicker(); }, true);
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && picker.dataset.id) closePicker(); });
 
   // ── 側欄寬度 ──
   handle.addEventListener("pointerdown", (e) => {
@@ -125,7 +178,7 @@
     if (e.button !== 0 || !ownedRoot || !order || !(e.target instanceof Element) || e.target.closest("button")) return;
     const li = e.target.closest("li");
     const a = li && ownedRoot.contains(li) && li.querySelector('a[href^="/dashboard/lists/"]');
-    if (a) drag = { id: idOf(a), wrap: li.parentElement, name: a.textContent.trim(), x: e.clientX, y: e.clientY, on: false, target: null };
+    if (a) drag = { id: idOf(a), href: a.href, wrap: li.parentElement, name: a.textContent.trim(), x: e.clientX, y: e.clientY, on: false, target: null };
   });
   // 連結本身的原生拖曳會吃掉後續的 pointer 事件
   document.addEventListener("dragstart", (e) => { if (drag) e.preventDefault(); }, true);
@@ -154,7 +207,7 @@
     Object.assign(line.style, { display: "", left: r.left + "px", width: r.width + "px", top: (zone === "before" ? r.top : r.bottom) - 1 + "px" });
   });
   document.addEventListener("pointercancel", endDrag);
-  document.addEventListener("pointerup", () => {
+  document.addEventListener("pointerup", (e) => {
     if (!drag) return;
     const d = drag;
     endDrag();
@@ -163,6 +216,8 @@
     const stop = (ev) => { ev.preventDefault(); ev.stopPropagation(); };
     addEventListener("click", stop, { capture: true, once: true });
     setTimeout(() => removeEventListener("click", stop, true), 0);
+    // 往上拖出頁面（Mac App 裡上面就是分頁列）：開成新分頁
+    if (e.clientY < 0) return void window.open(d.href);
     if (d.target) drop(d.id, d.target.id, d.target.zone);
   });
 
@@ -201,8 +256,9 @@
     }, 80);
   }
   function start() {
-    document.body.append(handle, toggle, line, ghost);
+    document.body.append(handle, toggle, line, ghost, picker);
     endDrag();
+    closePicker();
     new MutationObserver(changed).observe(document.body, { childList: true, subtree: true, characterData: true });
     addEventListener("resize", apply);
     changed();

@@ -86,6 +86,28 @@ await page.reload(); await page.waitForSelector("aside ul.sidebar-scrollbar"); a
 assert.ok(Math.abs((await ev(() => document.querySelector("aside").getBoundingClientRect().width)) - w1) < 2);
 assert.equal(await ev(() => document.documentElement.classList.contains("cx-compact")), true);
 await page.mouse.move(700, 500); await page.screenshot({ path: "s3.png", clip: { x: 0, y: 60, width: 400, height: 290 } });
+// 清單圖示：右鍵 emoji → 選 Lucide 圖示 → 重新整理後還在 → 改回 emoji
+const emojiOf = (name) => page.locator("aside ul.sidebar-scrollbar li", { hasText: name }).first().locator("span.text-lg");
+await emojiOf("Zeta").click({ button: "right" }); await page.waitForSelector("#cx-icon-picker button[title]");
+await page.fill("#cx-icon-picker input", "film"); await page.waitForTimeout(200);
+await page.screenshot({ path: "picker.png", clip: { x: 0, y: 0, width: 520, height: 520 } });
+await page.click('#cx-icon-picker button[title="film"]'); await page.waitForTimeout(600);
+const shown = () => emojiOf("Zeta").evaluate((s) => [s.dataset.cxIcon ?? null, getComputedStyle(s, "::before").maskImage || getComputedStyle(s, "::before").webkitMaskImage]);
+console.log("icon picker", await shown()); assert.equal((await shown())[0], "film"); assert.match((await shown())[1], /icons\/film\.svg/);
+r = await api("/cortex-ext/icons/film.svg"); assert.equal(r.status, 200);
+r = await api("/cortex-ext/icons/..%2Fserver.svg"); assert.notEqual(r.status, 200);
+r = await api("/cortex-ext/api/list-icons", "PUT", { icons: { x: "../../etc" } }); assert.equal(r.status, 400);
+await page.reload(); await page.waitForSelector("aside ul.sidebar-scrollbar a[href^='/dashboard/lists/']"); await page.waitForTimeout(1500);
+assert.equal((await shown())[0], "film");
+await page.goto(B + "/dashboard/lists/" + Z); await page.waitForSelector("main span.size-16"); await page.waitForTimeout(1500);
+assert.equal(await ev(() => document.querySelector("main span.size-16").dataset.cxIcon), "film");
+const rowH = (n) => page.locator("aside ul.sidebar-scrollbar li", { hasText: n }).first().evaluate((l) => l.getBoundingClientRect().height);
+console.log("row heights", await rowH("Zeta"), await rowH("Beta")); assert.equal(await rowH("Zeta"), await rowH("Beta"));
+await page.screenshot({ path: "icon.png", clip: { x: 0, y: 0, width: 760, height: 360 } });
+await emojiOf("Zeta").click({ button: "right" }); await page.click("#cx-icon-picker .cx-reset"); await page.waitForTimeout(600);
+assert.equal((await shown())[0], null); console.log("icon reset ok");
+await emojiOf("Zeta").click({ button: "right" }); await page.click('#cx-icon-picker button[title]'); await page.waitForTimeout(600);
+
 // 拉到最窄：頁首搜尋列要對齊內容區，精簡導覽不能被切掉
 await ev(() => localStorage.setItem("cx-sb-w", "180")); await page.reload(); await page.waitForSelector("aside ul.sidebar-scrollbar"); await page.waitForTimeout(800);
 const edges = await ev(() => { const nav = document.querySelector("aside > div:first-child > ul"), last = nav.lastElementChild.getBoundingClientRect(), as = document.querySelector("aside").getBoundingClientRect();

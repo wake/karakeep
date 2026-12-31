@@ -1,15 +1,27 @@
 // Cortex 的旁掛服務：送出注入用的程式與樣式，並保存 Karakeep 沒有的資料（目前只有清單順序）。
+// 目前保存：清單順序、清單的 Lucide 圖示。
 // 沒有外部套件，用 Node 內建的 http 與 sqlite。Karakeep 透過 next.config 的 rewrite 把 /cortex-ext/* 轉到這裡。
-import { readFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import http from "node:http";
 import { DatabaseSync } from "node:sqlite";
 
 const DIR = import.meta.dirname;
 const KARAKEEP = process.env.KARAKEEP_URL ?? "http://web:3000";
 const db = new DatabaseSync(process.env.DB_PATH ?? "/data/ext.db");
+// 每種資料一張表、每個使用者一列 JSON。
 db.exec("CREATE TABLE IF NOT EXISTS list_order (user_id TEXT PRIMARY KEY, ids TEXT NOT NULL)");
+db.exec("CREATE TABLE IF NOT EXISTS list_icon (user_id TEXT PRIMARY KEY, ids TEXT NOT NULL)");
+const ID = (x) => typeof x === "string" && x.length <= 64;
+const ICON = /^[a-z0-9-]{1,60}$/;
+// 路徑 → { 表, 回應的欄位名, 空值, 檢查 }
+const DOCS = {
+  "/cortex-ext/api/list-order": { table: "list_order", key: "order", empty: [], ok: (v) => Array.isArray(v) && v.length <= 5000 && v.every(ID) },
+  "/cortex-ext/api/list-icons": { table: "list_icon", key: "icons", empty: {}, ok: (v) => v && typeof v === "object" && !Array.isArray(v) && Object.keys(v).length <= 5000 && Object.entries(v).every(([k, n]) => ID(k) && ICON.test(n)) },
+};
 
 const FILES = { "/cortex-ext/inject.js": "text/javascript", "/cortex-ext/inject.css": "text/css" };
+// Lucide 圖示（lucide-static，ISC 授權）放在 ./lucide/icons，不進 repo，取得方式見 cortex/README.md
+const iconNames = await readdir(DIR + "/lucide/icons").then((f) => f.filter((n) => n.endsWith(".svg")).map((n) => n.slice(0, -4)), () => []);
 
 // 使用者是誰由 Karakeep 判斷：把瀏覽器帶來的 cookie 原樣拿去問它。
 const seen = new Map(); // cookie → { id, until }
@@ -46,19 +58,26 @@ http
       if (FILES[path] && req.method === "GET") {
         return send(res, 200, await readFile(DIR + path.replace("/cortex-ext", "")), FILES[path]);
       }
-      if (path === "/cortex-ext/api/list-order") {
+      if (path === "/cortex-ext/icons.json" && req.method === "GET") return send(res, 200, iconNames);
+      const icon = req.method === "GET" && path.match(/^\/cortex-ext\/icons\/([a-z0-9-]{1,60})\.svg$/);
+      if (icon && iconNames.includes(icon[1])) {
+        // 線寬配合 Karakeep 側欄（它把 Lucide 的 2 調細成 1.5）
+        const svg = (await readFile(`${DIR}/lucide/icons/${icon[1]}.svg`, "utf8")).replace('stroke-width="2"', 'stroke-width="1.5"');
+        return res.writeHead(200, { "content-type": "image/svg+xml", "cache-control": "public, max-age=31536000, immutable" }).end(svg);
+      }
+      const doc = DOCS[path];
+      if (doc) {
         const id = await userId(req);
         if (!id) return send(res, 401, { error: "unauthorized" });
         if (req.method === "GET") {
-          const row = db.prepare("SELECT ids FROM list_order WHERE user_id = ?").get(id);
-          return send(res, 200, { order: row ? JSON.parse(row.ids) : [] });
+          const row = db.prepare(`SELECT ids FROM ${doc.table} WHERE user_id = ?`).get(id);
+          return send(res, 200, { [doc.key]: row ? JSON.parse(row.ids) : doc.empty });
         }
         if (req.method === "PUT") {
-          const { order } = await body(req);
-          const ok = Array.isArray(order) && order.length <= 5000 && order.every((x) => typeof x === "string" && x.length <= 64);
-          if (!ok) return send(res, 400, { error: "order must be an array of list ids" });
-          db.prepare("INSERT INTO list_order (user_id, ids) VALUES (?, ?) ON CONFLICT(user_id) DO UPDATE SET ids = excluded.ids").run(id, JSON.stringify(order));
-          return send(res, 200, { order });
+          const value = (await body(req))[doc.key];
+          if (!doc.ok(value)) return send(res, 400, { error: `invalid ${doc.key}` });
+          db.prepare(`INSERT INTO ${doc.table} (user_id, ids) VALUES (?, ?) ON CONFLICT(user_id) DO UPDATE SET ids = excluded.ids`).run(id, JSON.stringify(value));
+          return send(res, 200, { [doc.key]: value });
         }
       }
       send(res, 404, { error: "not found" });
