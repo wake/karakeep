@@ -71,3 +71,6 @@ span.text-lg[data-cx-icon] { display: inline-flex; align-items: center; height: 
 [data-cx-unread]::after { content: ""; position: absolute; top: 8px; right: 8px; z-index: 5; width: 10px; height: 10px; border-radius: 50%;
   background: #DE6E80; box-shadow: 0 0 0 2px var(--background, #fff); pointer-events: none; }
 [data-cx-unread="seen"]::after { background: transparent; box-shadow: inset 0 0 0 2px #DE6E80; opacity: .6; }
+
+/* 側欄底部：上游版本後面接我們自己的版本 */
+[data-cx-ver]::after { content: "/ " attr(data-cx-ver); margin-left: .35em; white-space: pre; }

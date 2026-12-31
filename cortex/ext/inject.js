@@ -13,6 +13,7 @@
   setWidth(+LS.getItem("cx-sb-w") || 0);
   root.classList.toggle("cx-compact", LS.getItem("cx-compact") === "1");
 
+  const CX_VERSION = "0.1.0"; // 注入層＋旁掛服務的版本，每次上線改這裡（顯示在側欄底部）
   const el = (tag, id, html = "") => Object.assign(document.createElement(tag), { id, innerHTML: html });
   const handle = el("div", "cx-resize");
   const toggle = el("button", "cx-compact-toggle",
@@ -89,6 +90,9 @@
     toggle.style.top = fr.top + pad + (fr.height - pad) / 2 - 14 + "px";
     extLink.style.left = box.right - 76 + "px";
     extLink.style.top = toggle.style.top;
+    // 版本列後面接我們這一層的版本：「Cortex v0.36.0 / 0.1.0」
+    const ver = [...foot.querySelectorAll("*")].reverse().find((n) => /v\d+\.\d+/.test(n.textContent)) ?? foot;
+    if (ver && ver.dataset.cxVer !== CX_VERSION) ver.dataset.cxVer = CX_VERSION;
     if (!ownedRoot || !order) return;
     // 清單頁的大圖示
     const here = location.pathname.match(/^\/dashboard\/lists\/([^/]+)$/)?.[1];
