@@ -57,7 +57,7 @@ git push --force-with-lease origin cortex
 - `cortex/ext/server.mjs`：旁掛服務（Node 內建 http 與 sqlite，沒有套件）。送出上面兩個檔，並保存 Karakeep 沒有的資料到自己的 SQLite（目前只有每個使用者的清單順序）。使用者身分是把 cookie 原樣拿去問 Karakeep。
 - 上游只有兩處接點：`apps/web/app/layout.tsx` 的 `<head>`（載入兩個檔）、`apps/web/next.config.mjs` 的 `rewrites`（把 `/cortex-ext/*` 轉給旁掛服務）。
 - 目前的功能：按鈕的手指游標、側欄寬度可拖、精簡側欄（上方導覽排成一列圖示）、清單拖曳排序、拖曳改階層（改的是 Karakeep 真正的 parent）、父清單數字含子清單、清單可改用 Lucide 圖示、把清單往上拖出頁面開新分頁。
-- **Lucide 圖示檔**不進 repo（6 MB）：在 mserv 執行 `curl -sL https://registry.npmjs.org/lucide-static/-/lucide-static-0.501.0.tgz | tar xz`，把 `package/icons` 放到 `/srv/cortex/ext/lucide/icons`。版本和網站用的 lucide-react 對齊。清單圖示在側欄對 emoji 按右鍵更換，選擇存在 `list_icon` 表。
+- **Lucide 圖示檔**不進 repo（6 MB）：在 mserv 執行 `curl -sL https://registry.npmjs.org/lucide-static/-/lucide-static-0.501.0.tgz | tar xz`，把 `package/icons` 放到 `/srv/cortex/ext/lucide/icons`。版本和網站用的 lucide-react 對齊。清單圖示在「編輯清單」的圖示彈出層裡切到 Lucide 分頁更換（新增清單時還沒有 id，沒有這個分頁），選擇存在 `list_icon` 表。
 - **部署**：`scp cortex/ext/{server.mjs,inject.js,inject.css} mserv:/srv/cortex/ext/`，改 js/css 立即生效；改 `server.mjs` 要 `docker compose restart cortex-ext`。不用重建映像檔。
 - **測試**：`cortex/ext/test/`，在 mserv 起一個不對外的臨時站，用 Playwright 跑 `sidebar.mjs`（把兩個檔放到 mserv 的 `/tmp/cxtest/`，檔名 `t.mjs`、`run.sh`，執行 `sh run.sh`）。
 - 沒搬進注入層的：LINE 登入（例外 1）；站名替換與 logo（要在第一次繪製前就正確，從外面改會閃，且圖示是靜態檔）。

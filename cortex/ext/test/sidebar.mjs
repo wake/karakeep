@@ -72,8 +72,13 @@ r = await api(`/api/v1/lists/${A}`); assert.equal(r.data.parentId ?? null, null)
 
 // 精簡側欄
 await page.click("#cx-compact-toggle"); await page.waitForTimeout(300);
-const nav = await ev(() => { const ul = document.querySelector("aside > div:first-child > ul"); return [getComputedStyle(ul).display, getComputedStyle(ul.querySelector("a span.truncate")).display, ul.getBoundingClientRect().height]; });
-console.log("compact nav", nav); assert.equal(nav[0], "flex"); assert.equal(nav[1], "none"); assert.ok(nav[2] < 60);
+const nav = await ev(() => [...document.querySelectorAll("#cx-nav a")].map((a) => [new URL(a.href).pathname, Math.round(a.getBoundingClientRect().width)]));
+console.log("compact nav", JSON.stringify(nav));
+assert.deepEqual(nav.map((x) => x[0]), ["/dashboard/bookmarks", "/dashboard/favourites", "/dashboard/lists", "/dashboard/tags", "/dashboard/highlights", "/dashboard/archive"]);
+assert.ok(nav.every((x) => x[1] <= 44), "buttons never wider than the original");
+assert.equal(await page.locator("aside ul.sidebar-scrollbar > li:visible a[href='/dashboard/favourites']").count(), 0);
+await page.click('#cx-nav a[href$="/dashboard/tags"]'); await page.waitForURL(/dashboard\/tags/); await page.waitForTimeout(500);
+assert.equal(await ev(() => document.querySelector("#cx-nav a.cx-active")?.getAttribute("href")?.endsWith("/dashboard/tags")), true); console.log("compact nav click ok");
 await page.screenshot({ path: "s2.png" });
 
 // 寬度
@@ -86,12 +91,25 @@ await page.reload(); await page.waitForSelector("aside ul.sidebar-scrollbar"); a
 assert.ok(Math.abs((await ev(() => document.querySelector("aside").getBoundingClientRect().width)) - w1) < 2);
 assert.equal(await ev(() => document.documentElement.classList.contains("cx-compact")), true);
 await page.mouse.move(700, 500); await page.screenshot({ path: "s3.png", clip: { x: 0, y: 60, width: 400, height: 290 } });
-// 清單圖示：右鍵 emoji → 選 Lucide 圖示 → 重新整理後還在 → 改回 emoji
+// 清單圖示：選單 → 編輯 → 圖示鈕 → Lucide 分頁 → 選圖示；重新整理後還在；點 emoji 就改回 emoji
 const emojiOf = (name) => page.locator("aside ul.sidebar-scrollbar li", { hasText: name }).first().locator("span.text-lg");
-await emojiOf("Zeta").click({ button: "right" }); await page.waitForSelector("#cx-icon-picker button[title]");
+const openIconPopover = async (name) => {
+  const li = page.locator("aside ul.sidebar-scrollbar li", { hasText: name }).first();
+  await li.hover(); await li.locator("button").last().click();
+  await page.getByRole("menuitem", { name: /^Edit/ }).click();
+  await page.waitForSelector('[role="dialog"] form button.size-10'); await page.waitForTimeout(400);
+  await page.click('[role="dialog"] form button.size-10');
+  await page.waitForSelector("#cx-icon-tabs", { timeout: 15000 });
+};
+await openIconPopover("Zeta");
+await page.click('#cx-icon-tabs [data-tab="lucide"]'); await page.waitForSelector("#cx-icon-picker button[title]");
 await page.fill("#cx-icon-picker input", "film"); await page.waitForTimeout(200);
-await page.screenshot({ path: "picker.png", clip: { x: 0, y: 0, width: 520, height: 520 } });
-await page.click('#cx-icon-picker button[title="film"]'); await page.waitForTimeout(600);
+await page.screenshot({ path: "picker.png" });
+await page.click('#cx-icon-picker button[title="film"]'); await page.waitForTimeout(800);
+assert.equal(await page.locator("#cx-icon-tabs").count(), 0, "popover closes after choosing");
+assert.equal(await page.locator('[role="dialog"] form').count(), 1, "dialog stays open");
+assert.equal(await page.locator('[role="dialog"] form button.size-10').evaluate((b) => b.dataset.cxIcon), "film");
+await page.keyboard.press("Escape"); await page.waitForTimeout(400);
 const shown = () => emojiOf("Zeta").evaluate((s) => [s.dataset.cxIcon ?? null, getComputedStyle(s, "::before").maskImage || getComputedStyle(s, "::before").webkitMaskImage]);
 console.log("icon picker", await shown()); assert.equal((await shown())[0], "film"); assert.match((await shown())[1], /icons\/film\.svg/);
 r = await api("/cortex-ext/icons/film.svg"); assert.equal(r.status, 200);
@@ -99,18 +117,26 @@ r = await api("/cortex-ext/icons/..%2Fserver.svg"); assert.notEqual(r.status, 20
 r = await api("/cortex-ext/api/list-icons", "PUT", { icons: { x: "../../etc" } }); assert.equal(r.status, 400);
 await page.reload(); await page.waitForSelector("aside ul.sidebar-scrollbar a[href^='/dashboard/lists/']"); await page.waitForTimeout(1500);
 assert.equal((await shown())[0], "film");
+const rowH = (n) => page.locator("aside ul.sidebar-scrollbar li", { hasText: n }).first().evaluate((l) => l.getBoundingClientRect().height);
+assert.equal(await rowH("Zeta"), await rowH("Beta"));
 await page.goto(B + "/dashboard/lists/" + Z); await page.waitForSelector("main span.size-16"); await page.waitForTimeout(1500);
 assert.equal(await ev(() => document.querySelector("main span.size-16").dataset.cxIcon), "film");
-const rowH = (n) => page.locator("aside ul.sidebar-scrollbar li", { hasText: n }).first().evaluate((l) => l.getBoundingClientRect().height);
-console.log("row heights", await rowH("Zeta"), await rowH("Beta")); assert.equal(await rowH("Zeta"), await rowH("Beta"));
-await page.screenshot({ path: "icon.png", clip: { x: 0, y: 0, width: 760, height: 360 } });
-await emojiOf("Zeta").click({ button: "right" }); await page.click("#cx-icon-picker .cx-reset"); await page.waitForTimeout(600);
-assert.equal((await shown())[0], null); console.log("icon reset ok");
-await emojiOf("Zeta").click({ button: "right" }); await page.click('#cx-icon-picker button[title]'); await page.waitForTimeout(600);
+// 開著 Lucide 分頁（已設定過圖示時預設就在這頁），切回 Emoji 點一個 emoji → 改回 emoji
+await openIconPopover("Zeta");
+assert.equal(await page.locator('#cx-icon-tabs [data-tab="lucide"]').getAttribute("aria-selected"), "true");
+await page.click('#cx-icon-tabs [data-tab="emoji"]'); await page.waitForSelector("em-emoji-picker button[aria-posinset]");
+await page.locator("em-emoji-picker button[aria-posinset]").first().click(); await page.waitForTimeout(800);
+await page.keyboard.press("Escape"); await page.waitForTimeout(300); await page.keyboard.press("Escape"); await page.waitForTimeout(400);
+assert.equal((await shown())[0], null); console.log("emoji click resets icon");
+// 新增清單的對話框沒有 Lucide 分頁
+await page.click('aside ul.sidebar-scrollbar > li button'); await page.waitForSelector('[role="dialog"] form button.size-10'); await page.waitForTimeout(300);
+await page.click('[role="dialog"] form button.size-10'); await page.waitForSelector("em-emoji-picker"); await page.waitForTimeout(500);
+assert.equal(await page.locator("#cx-icon-tabs").count(), 0); console.log("no lucide tab on new list");
+await page.keyboard.press("Escape"); await page.waitForTimeout(300); await page.keyboard.press("Escape"); await page.waitForTimeout(400);
 
 // 拉到最窄：頁首搜尋列要對齊內容區，精簡導覽不能被切掉
 await ev(() => localStorage.setItem("cx-sb-w", "180")); await page.reload(); await page.waitForSelector("aside ul.sidebar-scrollbar"); await page.waitForTimeout(800);
-const edges = await ev(() => { const nav = document.querySelector("aside > div:first-child > ul"), last = nav.lastElementChild.getBoundingClientRect(), as = document.querySelector("aside").getBoundingClientRect();
+const edges = await ev(() => { const last = document.querySelector("#cx-nav").lastElementChild.getBoundingClientRect(), as = document.querySelector("aside").getBoundingClientRect();
   const t = document.querySelector("#cx-compact-toggle").getBoundingClientRect(), f = document.querySelector("aside").lastElementChild.querySelector("a,button,span") ?? document.querySelector("aside").lastElementChild;
   return { search: document.querySelector("header input").closest("div.flex-1").getBoundingClientRect().left, main: document.querySelector("main").getBoundingClientRect().left, navRight: last.right, asideRight: as.right, toggleMid: t.top + t.height / 2 }; });
 console.log("narrow", edges); assert.ok(Math.abs(edges.search - edges.main) < 3); assert.ok(edges.navRight <= edges.asideRight - 15);

@@ -19,6 +19,7 @@
     '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><rect x="2" y="2.5" width="12" height="11" rx="2"/><path d="M2 6.5h12"/></svg>');
   toggle.type = "button";
   toggle.title = toggle.ariaLabel = "切換精簡側欄";
+  const nav = el("nav", "cx-nav");
   const line = el("div", "cx-drop-line");
   const ghost = el("div", "cx-drag-ghost");
 
@@ -72,6 +73,8 @@
     const ul = shown ? aside.querySelector("ul.sidebar-scrollbar") : null;
     handle.style.display = shown ? "" : "none";
     toggle.style.display = ul ? "" : "none";
+    applyDialog();
+    applyNav(ul && root.classList.contains("cx-compact") ? aside : null, ul);
     if (shown) handle.style.left = box.right + "px";
     ownedRoot = ul?.querySelector(":scope > div:not([data-state])") ?? null;
     if (!ul) return;
@@ -79,7 +82,6 @@
     // 和版本那一列的文字垂直置中（那一列上方有分隔線與內距，不算進去）
     const foot = aside.lastElementChild, fr = foot.getBoundingClientRect(), pad = parseFloat(getComputedStyle(foot).paddingTop) || 0;
     toggle.style.top = fr.top + pad + (fr.height - pad) / 2 - 14 + "px";
-    for (const a of aside.querySelectorAll(":scope > div:first-child > ul > li a")) a.title ||= a.textContent.trim();
     if (!ownedRoot || !order) return;
     // 清單頁的大圖示
     const here = location.pathname.match(/^\/dashboard\/lists\/([^/]+)$/)?.[1];
@@ -96,11 +98,38 @@
       // 父清單的數字改成含所有子清單。shortcut: 同一筆書籤同時在父子清單會算兩次，要精確得由伺服器去重。
       const emoji = li.querySelector("span.text-lg");
       setIcon(emoji, icons[id]);
-      if (emoji) emoji.title = "右鍵更換圖示";
       const count = li.querySelector("span.font-light");
       if (count && kids.has(id) && stats.size) count.dataset.cxTotal = total(id, kids);
       else if (count) delete count.dataset.cxTotal;
     }
+  }
+
+  // ── 精簡側欄的那一排：自己畫，蓋在原本的導覽上（原本的藏起來留著佔位） ──
+  // 原本的五項加上清單區的「所有清單」「最愛」，順序由這裡決定；點了就去按原本那個連結，換頁方式不變。
+  const NAV_ORDER = ["/dashboard/bookmarks", "/dashboard/search", "/dashboard/favourites", "/dashboard/lists", "/dashboard/tags", "/dashboard/highlights", "/dashboard/archive"];
+  const NAV_ICON = { "/dashboard/lists": "list", "/dashboard/favourites": "star" };
+  function applyNav(aside, ul) {
+    if (!aside) return void (nav.style.display = "none");
+    const top = aside.querySelector(":scope > div:first-child > ul"), r = top.getBoundingClientRect();
+    Object.assign(nav.style, { display: "", left: r.left + "px", top: r.top + "px", width: r.width + "px" });
+    const links = [...top.querySelectorAll("li a"), ...ul.querySelectorAll(':scope > li a[href="/dashboard/lists"], :scope > li a[href="/dashboard/favourites"]')];
+    const path = (a) => a.getAttribute("href");
+    const rank = (a) => (NAV_ORDER.indexOf(path(a)) + 1) || 99;
+    links.sort((a, b) => rank(a) - rank(b));
+    const sig = links.map((a) => path(a) + a.textContent).join("|");
+    if (nav.dataset.sig !== sig) {
+      nav.dataset.sig = sig;
+      nav.replaceChildren(...links.map((a) => {
+        const b = Object.assign(el("a", ""), { href: a.href, title: a.textContent.trim(), ariaLabel: a.textContent.trim() });
+        const svg = a.querySelector("svg");
+        if (svg) b.append(svg.cloneNode(true));
+        else b.style.setProperty("--cx-icon", `url(/cortex-ext/icons/${NAV_ICON[path(a)] ?? "circle"}.svg)`);
+        // ⌘＋點、中鍵照連結原本的行為；一般點擊交給原本的連結
+        b.onclick = (e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return; e.preventDefault(); a.click(); };
+        return b;
+      }));
+    }
+    for (const b of nav.children) b.classList.toggle("cx-active", new URL(b.href).pathname === location.pathname);
   }
 
   // ── 清單圖示：Karakeep 只有 emoji，這裡可以另外指定一個 Lucide 圖示（存自己的資料庫） ──
@@ -110,43 +139,70 @@
     span.dataset.cxIcon = name;
     span.style.setProperty("--cx-icon", `url(/cortex-ext/icons/${name}.svg)`);
   }
-  const picker = el("div", "cx-icon-picker", '<input type="search" placeholder="搜尋 Lucide 圖示（英文，例如 film、book）" aria-label="搜尋圖示"><div></div>');
-  const closePicker = () => { picker.style.display = "none"; picker.dataset.id = ""; };
+  // 選擇器放在「編輯清單」的 emoji 彈出層裡，上面多一排 Emoji／Lucide 分頁。
+  // 彈出層是 Karakeep 的，但整塊會在關閉時被丟掉；我們只往裡面加自己的元素，不動它原有的節點。
+  const tabs = el("div", "cx-icon-tabs", '<button type="button" data-tab="emoji">Emoji</button><button type="button" data-tab="lucide">Lucide</button>');
+  const picker = el("div", "cx-icon-picker", '<input type="search" placeholder="搜尋圖示（英文，例如 film、book）" aria-label="搜尋圖示"><div></div>');
+  let editing = null, menuList = null; // 正在編輯的清單 id、最近一次按了哪個清單的選單
+  const setTab = (name) => {
+    tabs.parentElement?.classList.toggle("cx-lucide-on", name === "lucide");
+    for (const b of tabs.children) b.setAttribute("aria-selected", b.dataset.tab === name);
+    if (name === "lucide") { renderPicker(); picker.firstChild.focus(); }
+  };
+  tabs.addEventListener("click", (e) => e.target.dataset.tab && setTab(e.target.dataset.tab));
   function renderPicker() {
     const q = picker.firstChild.value.trim().toLowerCase();
     const hits = (iconNames ?? []).filter((n) => n.includes(q)).slice(0, 144);
-    picker.lastChild.replaceChildren(
-      Object.assign(el("button", ""), { type: "button", textContent: "改回 emoji", className: "cx-reset", onclick: () => choose(null) }),
-      ...hits.map((n) => {
-        const b = Object.assign(el("button", ""), { type: "button", title: n, ariaLabel: n, onclick: () => choose(n) });
-        b.style.setProperty("--cx-icon", `url(/cortex-ext/icons/${n}.svg)`);
-        return b;
-      }),
-    );
+    picker.lastChild.replaceChildren(...hits.map((n) => {
+      const b = Object.assign(el("button", ""), { type: "button", title: n, ariaLabel: n, onclick: () => choose(n, true) });
+      b.style.setProperty("--cx-icon", `url(/cortex-ext/icons/${n}.svg)`);
+      return b;
+    }));
   }
-  async function choose(name) {
-    const id = picker.dataset.id, next = { ...icons };
+  async function choose(name, close) {
+    const id = editing, next = { ...icons };
+    if (!id || (!name && !next[id])) return;
     if (name) next[id] = name; else delete next[id];
-    closePicker();
     try { await api("/cortex-ext/api/list-icons", json("PUT", { icons: next })); } catch (e) { return alert("圖示儲存失敗：" + e.message); }
     icons = next;
     apply();
+    // 再按一次原本的圖示鈕＝收起彈出層
+    if (close) document.querySelector('[role="dialog"] form button.size-10')?.click();
   }
   picker.firstChild.addEventListener("input", renderPicker);
-  document.addEventListener("contextmenu", async (e) => {
-    const span = e.target instanceof Element && e.target.closest("span.text-lg");
-    const a = span && ownedRoot?.contains(span) && span.closest("li")?.querySelector('a[href^="/dashboard/lists/"]');
-    if (!a) return;
-    e.preventDefault();
-    iconNames ??= await api("/cortex-ext/icons.json").catch(() => []);
-    picker.dataset.id = idOf(a);
-    Object.assign(picker.style, { display: "", left: clamp(e.clientX, 8, innerWidth - 348) + "px", top: clamp(e.clientY, 8, innerHeight - 348) + "px" });
+  // 記住是從哪個清單的「⋯」選單進來的，編輯對話框打開時才知道在改誰
+  document.addEventListener("pointerdown", (e) => {
+    const btn = e.target instanceof Element && e.target.closest("button");
+    if (!btn) return;
+    const a = btn.closest("li")?.querySelector('a[href^="/dashboard/lists/"]');
+    if (a && ownedRoot?.contains(a)) menuList = idOf(a);
+    else if (btn.closest("main") && !btn.closest("li")) menuList = location.pathname.match(/^\/dashboard\/lists\/([^/]+)$/)?.[1] ?? menuList;
+  }, true);
+  // 在 Emoji 分頁點了某個 emoji＝改回 emoji（emoji-mart 在 shadow DOM 裡，所以看事件路徑）
+  document.addEventListener("click", (e) => {
+    if (editing && e.composedPath().some((n) => n.tagName === "BUTTON" && n.hasAttribute?.("aria-posinset"))) choose(null, false);
+  }, true);
+  function applyDialog() {
+    const dlg = document.querySelector('[role="dialog"] form input[name="name"]')?.closest('[role="dialog"]');
+    if (!dlg) return void (editing = null);
+    if (!dlg.dataset.cxSeen) {
+      // 只在對話框剛打開時認一次：新增清單的名稱欄是空的，沒有 id；
+      // 編輯時用名稱對回清單（先信剛才按的那個選單，再退而求其次找唯一同名的）
+      dlg.dataset.cxSeen = "1";
+      const name = dlg.querySelector('input[name="name"]').value, same = name ? lists.filter((l) => l.name === name) : [];
+      dlg.dataset.cxList = same.find((l) => l.id === menuList)?.id ?? (same.length === 1 ? same[0].id : "");
+    }
+    editing = dlg.dataset.cxList || null;
+    setIcon(dlg.querySelector("form button.size-10"), editing && icons[editing]);
+    const em = editing && document.querySelector("em-emoji-picker");
+    const host = em && (em.closest("[data-side]") ?? em.parentElement?.parentElement);
+    if (!host || host.contains(tabs)) return;
+    host.prepend(tabs);
+    host.append(picker);
     picker.firstChild.value = "";
-    renderPicker();
-    picker.firstChild.focus();
-  });
-  document.addEventListener("pointerdown", (e) => { if (picker.dataset.id && !picker.contains(e.target)) closePicker(); }, true);
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && picker.dataset.id) closePicker(); });
+    setTab(icons[editing] ? "lucide" : "emoji");
+    if (!iconNames) api("/cortex-ext/icons.json").then((n) => { iconNames = n; renderPicker(); }, () => {});
+  }
 
   // ── 側欄寬度 ──
   handle.addEventListener("pointerdown", (e) => {
@@ -256,9 +312,8 @@
     }, 80);
   }
   function start() {
-    document.body.append(handle, toggle, line, ghost, picker);
+    document.body.append(handle, toggle, line, ghost, nav);
     endDrag();
-    closePicker();
     new MutationObserver(changed).observe(document.body, { childList: true, subtree: true, characterData: true });
     addEventListener("resize", apply);
     changed();
