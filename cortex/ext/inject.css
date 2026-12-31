@@ -41,6 +41,8 @@ html.cx-dragging * { cursor: grabbing !important; }
 
 /* ── 清單的 Lucide 圖示：原本的 emoji 藏起來，同一格畫圖示 ── */
 [data-cx-icon] { font-size: 0 !important; line-height: 0 !important; }
+/* 側欄那格保留原本 emoji 的高度（text-lg 的行高），列高才和其他清單一樣 */
+span.text-lg[data-cx-icon] { display: inline-flex; align-items: center; height: 1.75rem; }
 [data-cx-icon]::before, #cx-icon-picker button:not(.cx-reset)::before { content: ""; display: block; width: 1.25rem; height: 1.25rem; background: currentColor;
   -webkit-mask: var(--cx-icon) center / contain no-repeat; mask: var(--cx-icon) center / contain no-repeat; }
 .size-16[data-cx-icon]::before { width: 2rem; height: 2rem; }
