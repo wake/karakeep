@@ -30,6 +30,10 @@ const nextConfig = {
     });
     return config;
   },
+  // cortex: 注入用的程式、樣式與自己的資料介面由旁掛服務提供，見 cortex/README.md
+  async rewrites() {
+    return [{ source: "/cortex-ext/:path*", destination: "http://cortex-ext:8787/cortex-ext/:path*" }];
+  },
   async headers() {
     return [
       {

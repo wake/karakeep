@@ -71,6 +71,11 @@ export default async function RootLayout({
       dir={isRTL ? "rtl" : "ltr"}
       suppressHydrationWarning
     >
+      {/* cortex: 注入點，功能都在 cortex/ext/ */}
+      <head>
+        <link rel="stylesheet" href="/cortex-ext/inject.css" />
+        <script src="/cortex-ext/inject.js" />
+      </head>
       <body className={inter.className}>
         <NuqsAdapter>
           <Providers
