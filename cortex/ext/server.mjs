@@ -61,8 +61,7 @@ http
       if (path === "/cortex-ext/icons.json" && req.method === "GET") return send(res, 200, iconNames);
       const icon = req.method === "GET" && path.match(/^\/cortex-ext\/icons\/([a-z0-9-]{1,60})\.svg$/);
       if (icon && iconNames.includes(icon[1])) {
-        // 線寬配合 Karakeep 側欄（它把 Lucide 的 2 調細成 1.5）
-        const svg = (await readFile(`${DIR}/lucide/icons/${icon[1]}.svg`, "utf8")).replace('stroke-width="2"', 'stroke-width="1.5"');
+        const svg = await readFile(`${DIR}/lucide/icons/${icon[1]}.svg`);
         return res.writeHead(200, { "content-type": "image/svg+xml", "cache-control": "public, max-age=31536000, immutable" }).end(svg);
       }
       const doc = DOCS[path];

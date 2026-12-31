@@ -123,7 +123,7 @@
         const b = Object.assign(el("a", ""), { href: a.href, title: a.textContent.trim(), ariaLabel: a.textContent.trim() });
         const svg = a.querySelector("svg");
         if (svg) b.append(svg.cloneNode(true));
-        else b.style.setProperty("--cx-icon", `url(/cortex-ext/icons/${NAV_ICON[path(a)] ?? "circle"}.svg)`);
+        else b.style.setProperty("--cx-icon", `url(/cortex-ext/icons/${NAV_ICON[path(a)] ?? "circle"}.svg?v=2)`);
         // ⌘＋點、中鍵照連結原本的行為；一般點擊交給原本的連結
         b.onclick = (e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return; e.preventDefault(); a.click(); };
         return b;
@@ -137,7 +137,7 @@
     if (!span) return;
     if (!name) return delete span.dataset.cxIcon;
     span.dataset.cxIcon = name;
-    span.style.setProperty("--cx-icon", `url(/cortex-ext/icons/${name}.svg)`);
+    span.style.setProperty("--cx-icon", `url(/cortex-ext/icons/${name}.svg?v=2)`);
   }
   // 選擇器放在「編輯清單」的 emoji 彈出層裡，上面多一排 Emoji／Lucide 分頁。
   // 彈出層是 Karakeep 的，但整塊會在關閉時被丟掉；我們只往裡面加自己的元素，不動它原有的節點。
@@ -155,7 +155,7 @@
     const hits = (iconNames ?? []).filter((n) => n.includes(q)).slice(0, 144);
     picker.lastChild.replaceChildren(...hits.map((n) => {
       const b = Object.assign(el("button", ""), { type: "button", title: n, ariaLabel: n, onclick: () => choose(n, true) });
-      b.style.setProperty("--cx-icon", `url(/cortex-ext/icons/${n}.svg)`);
+      b.style.setProperty("--cx-icon", `url(/cortex-ext/icons/${n}.svg?v=2)`);
       return b;
     }));
   }
