@@ -328,3 +328,113 @@
   if (document.body) start();
   else document.addEventListener("DOMContentLoaded", start);
 })();
+
+// ── 新進／已讀：新書籤自動出現、未讀記號、標題上的未讀數（Mac 殼讀標題顯示在 Dock） ──
+// 已讀狀態存在旁掛服務（/cortex-ext/api/read）。在列表上「視窗有焦點時看到過」就算已讀，不必點進去。
+(() => {
+  const PREVIEW = 'a[href^="/dashboard/preview/"]';
+  const idOf = (a) => a.getAttribute("href").split("/")[3]?.split(/[?#]/)[0];
+  const get = (u) => fetch(u, { credentials: "same-origin" }).then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.status))));
+  const watching = () => document.visibilityState === "visible" && document.hasFocus();
+  let unread = new Set(), seen = new Set(), sending = new Set(), newest = null, where = location.pathname;
+  const inView = new Set(), dwell = new Map();
+
+  // 有新書籤時讓頁面重新抓書籤：從畫面上找到頁面自己的資料層（React Query 的 client），請它重抓書籤查詢。
+  // 找不到（上游改了結構）就退回「假裝視窗回到前景」，那只會重抓超過 60 秒的資料，所以隔一會再發兩次。
+  const queryClient = () => {
+    const node = document.querySelector("aside") ?? document.body.firstElementChild;
+    let f = node && node[Object.keys(node).find((k) => k.startsWith("__reactFiber$"))];
+    for (; f; f = f.return) if (typeof f.memoizedProps?.client?.invalidateQueries === "function") return f.memoizedProps.client;
+  };
+  const focusNudge = () => { if (document.visibilityState === "visible") { dispatchEvent(new Event("visibilitychange")); dispatchEvent(new Event("focus")); } };
+  const nudge = () => {
+    try {
+      const qc = queryClient();
+      if (qc) return void qc.invalidateQueries({ predicate: (q) => JSON.stringify(q.queryKey).includes("ookmarks") });
+    } catch { /* 走下面的退路 */ }
+    [0, 30_000, 62_000].forEach((ms) => setTimeout(focusNudge, ms));
+  };
+
+  async function poll() {
+    try {
+      const st = await get("/cortex-ext/api/read"), base = Date.parse(st.base), read = new Set(st.read), fresh = [];
+      for (let page = 0, cursor = ""; page < 4; page++) { // 最多看最新 200 筆
+        const r = await get(`/api/v1/bookmarks?limit=50&includeContent=false${cursor}`), items = r.bookmarks ?? [];
+        const old = items.findIndex((b) => Date.parse(b.createdAt) <= base);
+        fresh.push(...(old < 0 ? items : items.slice(0, old)));
+        if (old >= 0 || !r.nextCursor) break;
+        cursor = "&cursor=" + encodeURIComponent(r.nextCursor);
+      }
+      unread = new Set(fresh.map((b) => b.id).filter((id) => !read.has(id) && !sending.has(id) && !seen.has(id)));
+      const top = fresh[0]?.id ?? "";
+      if (newest !== null && top !== newest) nudge();
+      newest = top;
+      mark();
+    } catch { /* 未登入或暫時連不上：下次再試 */ }
+  }
+
+  // 書籤卡片＝往上找，直到再上一層就會包進別的書籤
+  const cardOf = (a, id) => {
+    let n = a;
+    while (n.parentElement && n.parentElement !== document.body && [...n.parentElement.querySelectorAll(PREVIEW)].every((x) => idOf(x) === id)) n = n.parentElement;
+    return n;
+  };
+  const io = new IntersectionObserver((entries) => {
+    for (const e of entries) e.isIntersecting ? inView.add(e.target.dataset.cxUnreadId) : inView.delete(e.target.dataset.cxUnreadId);
+  }, { threshold: 0.5 });
+
+  function mark() {
+    if (location.pathname !== where) { where = location.pathname; seen.clear(); } // 換頁後，看過的不再留記號
+    const live = new Set();
+    for (const a of document.querySelectorAll(PREVIEW)) {
+      const id = idOf(a), state = unread.has(id) ? "new" : seen.has(id) ? "seen" : null;
+      if (!state || live.has(id)) continue;
+      live.add(id);
+      const card = cardOf(a, id);
+      if (card.dataset.cxUnread !== state) card.dataset.cxUnread = state;
+      if (card.dataset.cxUnreadId !== id) {
+        card.dataset.cxUnreadId = id;
+        card.classList.toggle("cx-rel", getComputedStyle(card).position === "static");
+        io.observe(card);
+      }
+    }
+    for (const card of document.querySelectorAll("[data-cx-unread]")) {
+      if (live.has(card.dataset.cxUnreadId) && card.isConnected) continue;
+      io.unobserve(card); inView.delete(card.dataset.cxUnreadId);
+      delete card.dataset.cxUnread; delete card.dataset.cxUnreadId; card.classList.remove("cx-rel");
+    }
+    const plain = document.title.replace(/^\(\d+\+?\) /, ""), want = (unread.size ? `(${unread.size > 99 ? "99+" : unread.size}) ` : "") + plain;
+    if (document.title !== want) document.title = want;
+  }
+
+  // 每 0.7 秒看一次：視窗有焦點、卡片連續兩次都在畫面上 → 已讀
+  function tick() {
+    if (!watching()) return dwell.clear();
+    const done = [];
+    for (const id of inView) {
+      if (!unread.has(id)) continue;
+      dwell.set(id, (dwell.get(id) ?? 0) + 1);
+      if (dwell.get(id) >= 2) done.push(id);
+    }
+    for (const id of dwell.keys()) if (!inView.has(id)) dwell.delete(id);
+    if (!done.length) return;
+    for (const id of done) { unread.delete(id); seen.add(id); sending.add(id); dwell.delete(id); }
+    mark();
+    fetch("/cortex-ext/api/read", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ ids: done }) })
+      .then((r) => { if (!r.ok) throw 0; }, () => { throw 0; })
+      .catch(() => done.forEach((id) => { seen.delete(id); unread.add(id); })) // 沒存成功就還是未讀
+      .finally(() => { done.forEach((id) => sending.delete(id)); mark(); });
+  }
+
+  function start() {
+    let t;
+    const later = () => { clearTimeout(t); t = setTimeout(mark, 150); };
+    new MutationObserver(later).observe(document.body, { childList: true, subtree: true });
+    new MutationObserver(later).observe(document.head, { childList: true, subtree: true, characterData: true });
+    setInterval(tick, 700);
+    (function loop() { poll().finally(() => setTimeout(loop, document.visibilityState === "visible" ? 15_000 : 60_000)); })();
+    document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && poll());
+  }
+  if (document.body) start();
+  else document.addEventListener("DOMContentLoaded", start);
+})();

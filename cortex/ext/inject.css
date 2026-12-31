@@ -65,3 +65,9 @@ span.text-lg[data-cx-icon] { display: inline-flex; align-items: center; height: 
 #cx-icon-picker > div { display: grid; grid-template-columns: repeat(8, 1fr); gap: 2px; height: 300px; align-content: start; overflow: auto; }
 #cx-icon-picker button { display: grid; place-items: center; height: 36px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: inherit; }
 #cx-icon-picker button:hover { background: color-mix(in srgb, currentColor 10%, transparent); }
+
+/* ── 新進／已讀：未讀是實心點，這次瀏覽中剛看過的是空心點（換頁後消失） ── */
+.cx-rel { position: relative; }
+[data-cx-unread]::after { content: ""; position: absolute; top: 8px; right: 8px; z-index: 5; width: 10px; height: 10px; border-radius: 50%;
+  background: #DE6E80; box-shadow: 0 0 0 2px var(--background, #fff); pointer-events: none; }
+[data-cx-unread="seen"]::after { background: transparent; box-shadow: inset 0 0 0 2px #DE6E80; opacity: .6; }

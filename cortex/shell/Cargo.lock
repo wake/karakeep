@@ -414,7 +414,7 @@ dependencies = [
 
 [[package]]
 name = "cortex-shell"
-version = "0.1.7"
+version = "0.1.8"
 dependencies = [
  "objc2",
  "serde_json",

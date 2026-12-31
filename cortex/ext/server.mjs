@@ -11,6 +11,8 @@ const db = new DatabaseSync(process.env.DB_PATH ?? "/data/ext.db");
 // 每種資料一張表、每個使用者一列 JSON。
 db.exec("CREATE TABLE IF NOT EXISTS list_order (user_id TEXT PRIMARY KEY, ids TEXT NOT NULL)");
 db.exec("CREATE TABLE IF NOT EXISTS list_icon (user_id TEXT PRIMARY KEY, ids TEXT NOT NULL)");
+// 已讀狀態：base 之前的書籤一律算已讀（第一次問的時間），之後的要在 ids 裡才算已讀
+db.exec("CREATE TABLE IF NOT EXISTS read_state (user_id TEXT PRIMARY KEY, base TEXT NOT NULL, ids TEXT NOT NULL)");
 const ID = (x) => typeof x === "string" && x.length <= 64;
 const ICON = /^[a-z0-9-]{1,60}$/;
 // 路徑 → { 表, 回應的欄位名, 空值, 檢查 }
@@ -73,6 +75,21 @@ http
       if (icon && iconNames.includes(icon[1])) {
         const svg = await readFile(`${DIR}/lucide/icons/${icon[1]}.svg`);
         return res.writeHead(200, { "content-type": "image/svg+xml", "cache-control": "public, max-age=31536000, immutable" }).end(svg);
+      }
+      if (path === "/cortex-ext/api/read") {
+        const id = await userId(req);
+        if (!id) return send(res, 401, { error: "unauthorized" });
+        db.prepare("INSERT OR IGNORE INTO read_state (user_id, base, ids) VALUES (?, ?, '[]')").run(id, new Date().toISOString());
+        const row = db.prepare("SELECT base, ids FROM read_state WHERE user_id = ?").get(id);
+        let read = JSON.parse(row.ids);
+        if (req.method === "POST") {
+          const add = (await body(req)).ids;
+          if (!Array.isArray(add) || add.length > 1000 || !add.every(ID)) return send(res, 400, { error: "invalid ids" });
+          // shortcut: 只留最近 5000 筆已讀，超過的舊書籤會變回未讀；真的累積到那麼多時改成往前推 base
+          read = [...new Set([...read, ...add])].slice(-5000);
+          db.prepare("UPDATE read_state SET ids = ? WHERE user_id = ?").run(JSON.stringify(read), id);
+        } else if (req.method !== "GET") return send(res, 404, { error: "not found" });
+        return send(res, 200, { base: row.base, read });
       }
       const doc = DOCS[path];
       if (doc) {

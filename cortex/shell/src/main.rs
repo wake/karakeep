@@ -22,7 +22,7 @@ addEventListener('auxclick', inNewTab, true);
 // 滑鼠側鍵：上一頁／下一頁（觸控板兩指左右滑由 WKWebView 自己處理，見 open_tab）。
 addEventListener('mouseup', (e) => { if (e.button === 3) history.back(); else if (e.button === 4) history.forward(); });"#;
 
-struct Tab { label: String, title: String, zoom: f64 }
+struct Tab { label: String, title: String, zoom: f64, unread: i64 }
 #[derive(Default)]
 struct Tabs { tabs: Vec<Tab>, active: usize, next: u32, closed: Vec<String> }
 type Shared<'a> = State<'a, Mutex<Tabs>>;
@@ -31,6 +31,12 @@ type Shared<'a> = State<'a, Mutex<Tabs>>;
 fn restorable(saved: Vec<String>) -> Vec<String> {
     let urls: Vec<String> = saved.into_iter().filter(|u| u.starts_with(HOME)).collect();
     if urls.is_empty() { vec![HOME.into()] } else { urls }
+}
+
+/// 網站的注入層把未讀數放在標題最前面：「(3) 頁名 | 站名」。拆成（未讀數, 其餘）。
+fn split_unread(doc_title: &str) -> (i64, &str) {
+    let parsed = doc_title.strip_prefix('(').and_then(|r| r.split_once(") ")).and_then(|(n, rest)| Some((n.trim_end_matches('+').parse().ok()?, rest)));
+    parsed.unwrap_or((0, doc_title))
 }
 
 /// 每頁的標題是「頁名 | 站名」，分頁只顯示頁名；還沒載入就顯示程式名。
@@ -49,6 +55,9 @@ fn sync(app: &AppHandle) {
     let (labels, titles, active) = {
         let t = app.state::<Mutex<Tabs>>();
         let t = t.lock().unwrap();
+        // Dock 上的未讀數：各分頁看的是同一個帳號，取最大的那個
+        let unread = t.tabs.iter().map(|x| x.unread).max().unwrap_or(0);
+        let _ = window.set_badge_count((unread > 0).then_some(unread));
         (t.tabs.iter().map(|x| x.label.clone()).collect::<Vec<_>>(), t.tabs.iter().map(|x| x.title.clone()).collect::<Vec<_>>(), t.active)
     };
     let Ok(size) = window.inner_size().map(|s| s.to_logical::<f64>(window.scale_factor().unwrap_or(1.0))) else { return };
@@ -111,7 +120,9 @@ fn open_tab(app: &AppHandle, url: &str) -> Result<(), Box<dyn std::error::Error>
         .on_document_title_changed(|view: Webview, doc_title| {
             let app = view.app_handle();
             if let Some(tab) = app.state::<Mutex<Tabs>>().lock().unwrap().tabs.iter_mut().find(|t| t.label == view.label()) {
-                tab.title = tab_title(&doc_title);
+                let (unread, rest) = split_unread(&doc_title);
+                tab.unread = unread;
+                tab.title = tab_title(rest);
             }
             sync(app);
         });
@@ -122,7 +133,7 @@ fn open_tab(app: &AppHandle, url: &str) -> Result<(), Box<dyn std::error::Error>
     });
     {
         let mut t = state.lock().unwrap();
-        t.tabs.push(Tab { label, title: tab_title(""), zoom: 1.0 });
+        t.tabs.push(Tab { label, title: tab_title(""), zoom: 1.0, unread: 0 });
         t.active = t.tabs.len() - 1;
     }
     select(app, usize::MAX);
@@ -388,7 +399,7 @@ mod tests {
 
     #[test]
     fn move_tab_reorders_and_keeps_the_same_tab_active() {
-        let mut t = Tabs { tabs: ["a", "b", "c"].iter().map(|l| Tab { label: l.to_string(), title: String::new(), zoom: 1.0 }).collect(), active: 1, ..Default::default() };
+        let mut t = Tabs { tabs: ["a", "b", "c"].iter().map(|l| Tab { label: l.to_string(), title: String::new(), zoom: 1.0, unread: 0 }).collect(), active: 1, ..Default::default() };
         let order = |t: &Tabs| t.tabs.iter().map(|x| x.label.clone()).collect::<String>();
         move_tab(&mut t, 0, 2);
         assert_eq!((order(&t).as_str(), t.active), ("bca", 0));
@@ -403,5 +414,13 @@ mod tests {
         assert_eq!(tab_title("Lists | Cortex"), "Lists");
         assert_eq!(tab_title("A | B | Cortex"), "A | B");
         assert_eq!(tab_title(""), TITLE);
+    }
+
+    #[test]
+    fn split_unread_reads_the_count_prefix() {
+        assert_eq!(split_unread("(3) Lists | Cortex"), (3, "Lists | Cortex"));
+        assert_eq!(split_unread("(99+) Home | Cortex"), (99, "Home | Cortex"));
+        assert_eq!(split_unread("Lists | Cortex"), (0, "Lists | Cortex"));
+        assert_eq!(split_unread("(draft) notes | Cortex"), (0, "(draft) notes | Cortex"));
     }
 }
