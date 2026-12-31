@@ -17,7 +17,7 @@ html.cx-resizing * { cursor: col-resize !important; }
 #cx-compact-toggle { position: fixed; bottom: 14px; z-index: 40; display: grid; place-items: center; width: 28px; height: 28px;
   padding: 0; border: 0; border-radius: 6px; background: transparent; color: inherit; opacity: .45; }
 #cx-compact-toggle:hover { opacity: 1; background: color-mix(in srgb, currentColor 10%, transparent); }
-html.cx-compact aside.w-60:has(.sidebar-scrollbar) { gap: .5rem; }
+html.cx-compact aside.w-60:has(.sidebar-scrollbar) { gap: .75rem; }
 html.cx-compact aside.w-60:has(.sidebar-scrollbar) > div:first-child > ul { display: flex; justify-content: space-between; gap: 2px; }
 html.cx-compact aside.w-60:has(.sidebar-scrollbar) > div:first-child > ul > li { margin: 0 !important; flex: 0 0 auto; }
 html.cx-compact aside.w-60:has(.sidebar-scrollbar) > div:first-child > ul > li a { padding: .5rem .625rem; }
@@ -26,8 +26,9 @@ html.cx-compact aside.w-60:has(.sidebar-scrollbar) > [data-orientation="horizont
 
 /* ── 清單順序與拖曳 ── */
 .cx-kids:not([hidden]) { display: flex; flex-direction: column; }
-[data-cx-total] { font-size: 0 !important; }
-[data-cx-total]::after { content: attr(data-cx-total); font-size: .75rem; }
+/* 原本的數字留著佔位但不顯示，總數疊在同一個位置，才不會改變行高 */
+[data-cx-total] { position: relative; visibility: hidden; }
+[data-cx-total]::after { content: attr(data-cx-total); visibility: visible; position: absolute; right: .625rem; top: 0; }
 html.cx-dragging * { cursor: grabbing !important; }
 .cx-drop-inside { outline: 2px solid currentColor; outline-offset: -2px; }
 #cx-drop-line { position: fixed; height: 2px; border-radius: 1px; background: currentColor; pointer-events: none; z-index: 50; }

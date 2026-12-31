@@ -49,6 +49,18 @@ git push --force-with-lease origin cortex
 
 `main` 要同步的話：`gh repo sync wake/karakeep`。
 
+### 注入層（cortex/ext）——新功能預設放這裡
+
+**規則**：新功能與介面調整一律用「注入 script/css＋自己的資料庫」，不改 Karakeep 的原始碼與資料庫結構。例外只有兩種：(1) 無法從外部改變的後端流程（例如登入）；(2) 從注入面處理會造成運算或影響過大。
+
+- `cortex/ext/inject.js`、`inject.css`：由網站的 `<head>` 載入。只加 class、行內樣式、data 屬性，或把自己的元素掛在 body 底下，不搬動 React 管的節點。
+- `cortex/ext/server.mjs`：旁掛服務（Node 內建 http 與 sqlite，沒有套件）。送出上面兩個檔，並保存 Karakeep 沒有的資料到自己的 SQLite（目前只有每個使用者的清單順序）。使用者身分是把 cookie 原樣拿去問 Karakeep。
+- 上游只有兩處接點：`apps/web/app/layout.tsx` 的 `<head>`（載入兩個檔）、`apps/web/next.config.mjs` 的 `rewrites`（把 `/cortex-ext/*` 轉給旁掛服務）。
+- 目前的功能：按鈕的手指游標、側欄寬度可拖、精簡側欄（上方導覽排成一列圖示）、清單拖曳排序、拖曳改階層（改的是 Karakeep 真正的 parent）、父清單數字含子清單。
+- **部署**：`scp cortex/ext/{server.mjs,inject.js,inject.css} mserv:/srv/cortex/ext/`，改 js/css 立即生效；改 `server.mjs` 要 `docker compose restart cortex-ext`。不用重建映像檔。
+- **測試**：`cortex/ext/test/`，在 mserv 起一個不對外的臨時站，用 Playwright 跑 `sidebar.mjs`（把兩個檔放到 mserv 的 `/tmp/cxtest/`，檔名 `t.mjs`、`run.sh`，執行 `sh run.sh`）。
+- 沒搬進注入層的：LINE 登入（例外 1）；站名替換與 logo（要在第一次繪製前就正確，從外面改會閃，且圖示是靜態檔）。
+
 ### 名稱與 logo
 
 - **logo**：`cortex/brand/mark-*.svg` 是原始檔，`python3 cortex/brand/build.py <名稱>` 產生 favicon 與各尺寸圖示，直接蓋掉上游在 `apps/web/public/`、`apps/web/app/apple-icon.png` 的檔案（產物要 commit）。頁首與登入頁的標誌是元件 `apps/web/components/cortex/CortexLogo.tsx`（深淺色各一組顏色），`KarakeepIcon.tsx` 改成轉出它。
