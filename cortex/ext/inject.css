@@ -7,6 +7,8 @@ summary, select, label[for] { cursor: pointer; }
 
 /* ── 側欄寬度 ── */
 html.cx-sb-w aside.w-60 { width: var(--cx-sb-w) !important; }
+/* 頁首的 logo 區跟著側欄寬度，搜尋列才會對齊右邊的內容區（側欄有 1rem 內距） */
+html.cx-sb-w header a.w-56 { width: calc(var(--cx-sb-w) - 1rem) !important; overflow: hidden; }
 #cx-resize { position: fixed; top: 64px; bottom: 0; width: 8px; margin-left: -4px; cursor: col-resize; z-index: 40; }
 #cx-resize::after { content: ""; position: absolute; inset: 0 3px; border-radius: 2px; background: transparent; transition: background .15s; }
 #cx-resize:hover::after, html.cx-resizing #cx-resize::after { background: hsl(var(--border, 0 0% 60%)); background: color-mix(in srgb, currentColor 30%, transparent); }
@@ -14,13 +16,14 @@ html.cx-resizing, html.cx-dragging { user-select: none; -webkit-user-select: non
 html.cx-resizing * { cursor: col-resize !important; }
 
 /* ── 精簡側欄：上方五項排成一列只留圖示，後面直接接清單 ── */
-#cx-compact-toggle { position: fixed; bottom: 14px; z-index: 40; display: grid; place-items: center; width: 28px; height: 28px;
+#cx-compact-toggle { position: fixed; z-index: 40; display: grid; place-items: center; width: 28px; height: 28px;
   padding: 0; border: 0; border-radius: 6px; background: transparent; color: inherit; opacity: .45; }
 #cx-compact-toggle:hover { opacity: 1; background: color-mix(in srgb, currentColor 10%, transparent); }
 html.cx-compact aside.w-60:has(.sidebar-scrollbar) { gap: .75rem; }
-html.cx-compact aside.w-60:has(.sidebar-scrollbar) > div:first-child > ul { display: flex; justify-content: space-between; gap: 2px; }
-html.cx-compact aside.w-60:has(.sidebar-scrollbar) > div:first-child > ul > li { margin: 0 !important; flex: 0 0 auto; }
-html.cx-compact aside.w-60:has(.sidebar-scrollbar) > div:first-child > ul > li a { padding: .5rem .625rem; }
+html.cx-compact aside.w-60:has(.sidebar-scrollbar) > div:first-child > ul { display: flex; gap: 2px; }
+/* 五項平分寬度、圖示置中：側欄拉窄時間距自己縮，不會被切掉 */
+html.cx-compact aside.w-60:has(.sidebar-scrollbar) > div:first-child > ul > li { margin: 0 !important; flex: 1 1 0; min-width: 0; }
+html.cx-compact aside.w-60:has(.sidebar-scrollbar) > div:first-child > ul > li a { justify-content: center; padding: .5rem 0; }
 html.cx-compact aside.w-60:has(.sidebar-scrollbar) > div:first-child > ul > li a > span.truncate { display: none; }
 html.cx-compact aside.w-60:has(.sidebar-scrollbar) > [data-orientation="horizontal"] { display: none; }
 

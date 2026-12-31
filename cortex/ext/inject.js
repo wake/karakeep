@@ -74,6 +74,9 @@
     ownedRoot = ul?.querySelector(":scope > div:not([data-state])") ?? null;
     if (!ul) return;
     toggle.style.left = box.right - 44 + "px";
+    // 和版本那一列的文字垂直置中（那一列上方有分隔線與內距，不算進去）
+    const foot = aside.lastElementChild, fr = foot.getBoundingClientRect(), pad = parseFloat(getComputedStyle(foot).paddingTop) || 0;
+    toggle.style.top = fr.top + pad + (fr.height - pad) / 2 - 14 + "px";
     for (const a of aside.querySelectorAll(":scope > div:first-child > ul > li a")) a.title ||= a.textContent.trim();
     if (!ownedRoot || !order) return;
 

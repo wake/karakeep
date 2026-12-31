@@ -86,6 +86,13 @@ await page.reload(); await page.waitForSelector("aside ul.sidebar-scrollbar"); a
 assert.ok(Math.abs((await ev(() => document.querySelector("aside").getBoundingClientRect().width)) - w1) < 2);
 assert.equal(await ev(() => document.documentElement.classList.contains("cx-compact")), true);
 await page.mouse.move(700, 500); await page.screenshot({ path: "s3.png", clip: { x: 0, y: 60, width: 400, height: 290 } });
+// 拉到最窄：頁首搜尋列要對齊內容區，精簡導覽不能被切掉
+await ev(() => localStorage.setItem("cx-sb-w", "180")); await page.reload(); await page.waitForSelector("aside ul.sidebar-scrollbar"); await page.waitForTimeout(800);
+const edges = await ev(() => { const nav = document.querySelector("aside > div:first-child > ul"), last = nav.lastElementChild.getBoundingClientRect(), as = document.querySelector("aside").getBoundingClientRect();
+  const t = document.querySelector("#cx-compact-toggle").getBoundingClientRect(), f = document.querySelector("aside").lastElementChild.querySelector("a,button,span") ?? document.querySelector("aside").lastElementChild;
+  return { search: document.querySelector("header input").closest("div.flex-1").getBoundingClientRect().left, main: document.querySelector("main").getBoundingClientRect().left, navRight: last.right, asideRight: as.right, toggleMid: t.top + t.height / 2 }; });
+console.log("narrow", edges); assert.ok(Math.abs(edges.search - edges.main) < 3); assert.ok(edges.navRight <= edges.asideRight - 15);
+await page.screenshot({ path: "narrow.png", clip: { x: 0, y: 0, width: 420, height: 800 } });
 // 未登入不能讀寫順序
 await page.context().clearCookies();
 r = await api("/cortex-ext/api/list-order"); assert.equal(r.status, 401); console.log("unauth 401");
