@@ -70,3 +70,18 @@ git push --force-with-lease origin cortex
 ### Mac 桌面程式
 
 `cortex/shell/`：Tauri 2 的分頁殼，載入正式站，說明見該目錄的 README。和網頁程式無關，不進映像檔。
+
+### Chrome 擴充功能的下載點
+
+側欄底部（版本列右側、切換鈕左邊）有一顆 Chrome 圖示，點了下載 `/cortex-ext/cortex-extension.zip`（登入後才給）。
+檔案不進 repo，來源是 `wake/cortex-browser` 的建置產物。更新方式：
+
+```bash
+cd ~/Workspace/wake/cortex-browser/apps/browser-extension && pnpm build
+mkdir -p /tmp/cx && rm -rf /tmp/cx/* && cp -R dist /tmp/cx/cortex-extension
+(cd /tmp/cx && zip -qr cortex-extension.zip cortex-extension)
+scp /tmp/cx/cortex-extension.zip mserv:/srv/cortex/ext/
+```
+
+安裝：解壓縮，在 `chrome://extensions` 開啟開發人員模式，「載入未封裝項目」選解開的資料夾。
+Chrome 不允許網站直接安裝商店以外的擴充功能，所以只能做到下載。

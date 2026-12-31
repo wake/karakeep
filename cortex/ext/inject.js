@@ -19,6 +19,11 @@
     '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><rect x="2" y="2.5" width="12" height="11" rx="2"/><path d="M2 6.5h12"/></svg>');
   toggle.type = "button";
   toggle.title = toggle.ariaLabel = "切換精簡側欄";
+  const extLink = el("a", "cx-ext-link");
+  extLink.href = "/cortex-ext/cortex-extension.zip";
+  extLink.download = "";
+  extLink.title = extLink.ariaLabel = "下載 Chrome 擴充功能（解壓縮後，在 chrome://extensions 開啟開發人員模式並「載入未封裝項目」）";
+  extLink.style.setProperty("--cx-icon", "url(/cortex-ext/icons/chrome.svg?v=2)");
   const nav = el("nav", "cx-nav");
   const line = el("div", "cx-drop-line");
   const ghost = el("div", "cx-drag-ghost");
@@ -72,7 +77,7 @@
     const box = shown && aside.getBoundingClientRect();
     const ul = shown ? aside.querySelector("ul.sidebar-scrollbar") : null;
     handle.style.display = shown ? "" : "none";
-    toggle.style.display = ul ? "" : "none";
+    toggle.style.display = extLink.style.display = ul ? "" : "none";
     applyDialog();
     applyNav(ul && root.classList.contains("cx-compact") ? aside : null, ul);
     if (shown) handle.style.left = box.right + "px";
@@ -82,6 +87,8 @@
     // 和版本那一列的文字垂直置中（那一列上方有分隔線與內距，不算進去）
     const foot = aside.lastElementChild, fr = foot.getBoundingClientRect(), pad = parseFloat(getComputedStyle(foot).paddingTop) || 0;
     toggle.style.top = fr.top + pad + (fr.height - pad) / 2 - 14 + "px";
+    extLink.style.left = box.right - 76 + "px";
+    extLink.style.top = toggle.style.top;
     if (!ownedRoot || !order) return;
     // 清單頁的大圖示
     const here = location.pathname.match(/^\/dashboard\/lists\/([^/]+)$/)?.[1];
@@ -312,7 +319,7 @@
     }, 80);
   }
   function start() {
-    document.body.append(handle, toggle, line, ghost, nav);
+    document.body.append(handle, toggle, extLink, line, ghost, nav);
     endDrag();
     new MutationObserver(changed).observe(document.body, { childList: true, subtree: true, characterData: true });
     addEventListener("resize", apply);

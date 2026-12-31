@@ -61,6 +61,13 @@ http
       if (FILES[path] && req.method === "GET") {
         return send(res, 200, await readFile(DIR + path.replace("/cortex-ext", "")), FILES[path]);
       }
+      // Chrome 擴充功能的下載檔（cortex-browser 建置後壓縮放進來，不進 repo），登入後才給
+      if (path === "/cortex-ext/cortex-extension.zip" && req.method === "GET") {
+        if (!(await userId(req))) return send(res, 401, { error: "unauthorized" });
+        const zip = await readFile(DIR + "/cortex-extension.zip").catch(() => null);
+        if (!zip) return send(res, 404, { error: "not found" });
+        return res.writeHead(200, { "content-type": "application/zip", "content-disposition": 'attachment; filename="cortex-extension.zip"', "cache-control": "no-cache" }).end(zip);
+      }
       if (path === "/cortex-ext/icons.json" && req.method === "GET") return send(res, 200, iconNames);
       const icon = req.method === "GET" && path.match(/^\/cortex-ext\/icons\/([a-z0-9-]{1,60})\.svg$/);
       if (icon && iconNames.includes(icon[1])) {

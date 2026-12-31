@@ -16,9 +16,10 @@ html.cx-resizing, html.cx-dragging { user-select: none; -webkit-user-select: non
 html.cx-resizing * { cursor: col-resize !important; }
 
 /* ── 精簡側欄：上方五項排成一列只留圖示，後面直接接清單 ── */
-#cx-compact-toggle { position: fixed; z-index: 40; display: grid; place-items: center; width: 28px; height: 28px;
+#cx-compact-toggle, #cx-ext-link { position: fixed; z-index: 40; display: grid; place-items: center; width: 28px; height: 28px;
   padding: 0; border: 0; border-radius: 6px; background: transparent; color: inherit; opacity: .45; }
-#cx-compact-toggle:hover { opacity: 1; background: color-mix(in srgb, currentColor 10%, transparent); }
+#cx-ext-link::before { content: ""; width: 16px; height: 16px; background: currentColor; -webkit-mask: var(--cx-icon) center / contain no-repeat; mask: var(--cx-icon) center / contain no-repeat; }
+#cx-compact-toggle:hover, #cx-ext-link:hover { opacity: 1; background: color-mix(in srgb, currentColor 10%, transparent); }
 html.cx-compact aside.w-60:has(.sidebar-scrollbar) { gap: .75rem; }
 /* 原本的導覽留著佔一列的高度但看不到，上面蓋 #cx-nav；「所有清單」「最愛」搬進那一排，清單區的藏起來 */
 html.cx-compact aside.w-60:has(.sidebar-scrollbar) > div:first-child > ul { visibility: hidden; height: 2.25rem; overflow: hidden; }
@@ -43,7 +44,7 @@ html.cx-dragging * { cursor: grabbing !important; }
 #cx-drop-line { position: fixed; height: 2px; border-radius: 1px; background: currentColor; pointer-events: none; z-index: 50; }
 #cx-drag-ghost { position: fixed; z-index: 51; pointer-events: none; padding: 4px 10px; border-radius: 8px; font-size: .875rem;
   background: Canvas; color: CanvasText; box-shadow: 0 4px 14px rgba(0,0,0,.2); max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-@media (max-width: 639px) { #cx-resize, #cx-compact-toggle, #cx-nav { display: none !important; } }
+@media (max-width: 639px) { #cx-resize, #cx-compact-toggle, #cx-ext-link, #cx-nav { display: none !important; } }
 
 /* ── 清單的 Lucide 圖示：原本的 emoji 藏起來，同一格畫圖示 ── */
 [data-cx-icon] { font-size: 0 !important; line-height: 0 !important; }
