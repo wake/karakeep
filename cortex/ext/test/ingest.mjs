@@ -26,6 +26,8 @@ const fb = { items: [
   { type: "post", title: "珍藏貼文", saved_time: 1500000000, collection_names: [] },
 ], meta: { filler: "x".repeat(3_000_000) } };
 const th = { items: [{ media_id: "1", author_username: "someone", author_name: "某人", text: "短短一句", url: "https://www.threads.com/@someone/post/Dabc", media_type: "TEXT_ONLY", post_creation_time: "2026-12-31 07:25:17" }] };
+const readState = async (ids) => (await fetch(B + "/cortex-ext/api/read", { method: ids ? "POST" : "GET", headers: { authorization: "Bearer " + KEY }, body: ids && JSON.stringify({ ids }) })).json();
+assert.deepEqual((await readState()).arrived, []); // 順便建立已讀基準
 let r = await post({ facebook: fb, threads: th });
 assert.deepEqual([r.status, r.received, r.queued, r.known, r.skipped], [200, 5, 3, 1, 1], JSON.stringify(r)); ok("3MB 的內容穿得過轉送層；" + r.message);
 r = await post(fb);
@@ -46,6 +48,8 @@ const { lists } = await kk("/lists"), parent = lists.find((l) => l.name === "Fac
 assert.deepEqual(lists.filter((l) => l.parentId === parent.id).map((l) => l.name).sort(), ["AI", "設計"]); assert.equal(lists.length, 3); ok("分類變成 Facebook 底下的清單，Threads 沒分類就不建");
 const ai = await kk(`/lists/${lists.find((l) => l.name === "AI").id}/bookmarks`);
 assert.equal(ai.bookmarks.length, 2); ok("書籤進了對應的清單");
+assert.deepEqual((await readState()).arrived.sort(), [post1.id, link.id, thr.id].sort()); ok("匯入的書籤雖然時間在過去，仍算新進（未讀）");
+assert.deepEqual((await readState([link.id])).arrived.sort(), [post1.id, thr.id].sort()); ok("讀過的從新進名單拿掉");
 // 要登入才看得到的站：內文來自匯出，不去抓網頁
 let got;
 for (let i = 0; i < 60; i++) { got = (await kk(`/bookmarks/${post1.id}?includeContent=true`)).content; if (got.htmlContent?.includes("cortex-ingest-marker")) break; await sleep(2000); }

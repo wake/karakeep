@@ -12,7 +12,7 @@ const db = new DatabaseSync(process.env.DB_PATH ?? "/data/ext.db");
 // 每種資料一張表、每個使用者一列 JSON。
 db.exec("CREATE TABLE IF NOT EXISTS list_order (user_id TEXT PRIMARY KEY, ids TEXT NOT NULL)");
 db.exec("CREATE TABLE IF NOT EXISTS list_icon (user_id TEXT PRIMARY KEY, ids TEXT NOT NULL)");
-// 已讀狀態：base 之前的書籤一律算已讀（第一次問的時間），之後的要在 ids 裡才算已讀
+// 已讀狀態：base（第一次問的時間）之前進來的書籤一律算已讀，之後進來的要在 ids 裡才算已讀
 db.exec("CREATE TABLE IF NOT EXISTS read_state (user_id TEXT PRIMARY KEY, base TEXT NOT NULL, ids TEXT NOT NULL)");
 const ID = (x) => typeof x === "string" && x.length <= 64;
 const ICON = /^[a-z0-9-]{1,60}$/;
@@ -80,7 +80,7 @@ http
   .createServer(async (req, res) => {
     try {
       const path = new URL(req.url, "http://x").pathname;
-      if (path.startsWith("/cortex-ext/api/ingest/")) return await ingestion(req, res, path.slice(23));
+      if (path.startsWith("/cortex-ext/api/ingest/")) return await ingestion.handle(req, res, path.slice(23));
       if (FILES[path] && req.method === "GET") {
         return send(res, 200, await readFile(DIR + path.replace("/cortex-ext", "")), FILES[path]);
       }
@@ -120,7 +120,9 @@ http
           read = [...new Set([...read, ...add])].slice(-5000);
           db.prepare("UPDATE read_state SET ids = ? WHERE user_id = ?").run(JSON.stringify(read), id);
         } else if (req.method !== "GET") return send(res, 404, { error: "not found" });
-        return send(res, 200, { base: row.base, read });
+        // arrived：建立時間在過去、但其實是 base 之後才匯入的書籤（還沒讀的）
+        const done = new Set(read);
+        return send(res, 200, { base: row.base, read, arrived: (await ingestion.arrived(id, row.base)).filter((b) => !done.has(b)) });
       }
       const doc = DOCS[path];
       if (doc) {

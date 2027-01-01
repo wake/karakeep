@@ -109,8 +109,16 @@ export default function ingest({ db, send, karakeep }) {
     } finally { busy = false; }
   }, EVERY);
 
+  // 匯入的書籤沿用原本的儲存時間，所以「是不是新進的」要看它什麼時候存進來：給已讀功能用
+  let owner;
+  const arrived = async (userId, base) => {
+    if (!enabled) return [];
+    owner ??= await api("GET", "/users/me").then((u) => u.id, () => undefined);
+    return owner === userId ? db.prepare("SELECT bookmark_id id FROM ingest_item WHERE status = 'done' AND done_at > ?").all(base).map((r) => r.id) : [];
+  };
+
   // POST /cortex-ext/api/ingest/<密鑰>：送匯出內容；GET 同一個網址：看進度
-  return async (req, res, given) => {
+  const handle = async (req, res, given) => {
     if (!enabled || !timingSafeEqual(hash(given), hash(SECRET))) return send(res, 404, { error: "not found" });
     if (req.method === "POST") {
       const chunks = [];
@@ -137,4 +145,5 @@ export default function ingest({ db, send, karakeep }) {
     const last = db.prepare("SELECT url, done_at FROM ingest_item WHERE status = 'done' ORDER BY done_at DESC LIMIT 1").get();
     send(res, 200, { ok: true, counts: counts(), last: last ?? null, failed });
   };
+  return { handle, arrived };
 }

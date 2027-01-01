@@ -13,7 +13,7 @@
   setWidth(+LS.getItem("cx-sb-w") || 0);
   root.classList.toggle("cx-compact", LS.getItem("cx-compact") === "1");
 
-  const CX_VERSION = "0.1.2"; // 注入層＋旁掛服務的版本，每次上線改這裡（顯示在側欄底部）
+  const CX_VERSION = "0.1.3"; // 注入層＋旁掛服務的版本，每次上線改這裡（顯示在側欄底部）
   const el = (tag, id, html = "") => Object.assign(document.createElement(tag), { id, innerHTML: html });
   const handle = el("div", "cx-resize");
   const toggle = el("button", "cx-compact-toggle",
@@ -340,7 +340,7 @@
   const idOf = (a) => a.getAttribute("href").split("/")[3]?.split(/[?#]/)[0];
   const get = (u) => fetch(u, { credentials: "same-origin" }).then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.status))));
   const watching = () => document.visibilityState === "visible" && document.hasFocus();
-  let unread = new Set(), seen = new Set(), sending = new Set(), newest = null, where = location.pathname;
+  let unread = new Set(), seen = new Set(), sending = new Set(), newest = null, nudged = 0, where = location.pathname;
   const inView = new Set(), dwell = new Map();
   let events = null, beat = 0, busy = false, again = false;
   // 一次只跑一個檢查；跑的途中又被叫到就結束後再跑一次
@@ -381,10 +381,14 @@
         if (old >= 0 || !r.nextCursor) break;
         cursor = "&cursor=" + encodeURIComponent(r.nextCursor);
       }
-      unread = new Set(fresh.map((b) => b.id).filter((id) => !read.has(id) && !sending.has(id) && !seen.has(id)));
-      const top = fresh[0]?.id ?? "";
-      if (newest !== null && top !== newest) nudge();
-      newest = top;
+      // arrived：匯入的書籤建立時間在過去，不會排在最前面，由旁掛服務告訴我們哪些是新進的
+      const arrived = st.arrived ?? [];
+      unread = new Set([...fresh.map((b) => b.id), ...arrived].filter((id) => !read.has(id) && !sending.has(id) && !seen.has(id)));
+      const top = (fresh[0]?.id ?? "") + "|" + arrived.length;
+      // 大量匯入時每幾十秒就有一筆，重抓最多 30 秒一次
+      const due = newest !== null && top !== newest;
+      if (due && Date.now() - nudged > 30_000) { nudged = Date.now(); nudge(); }
+      if (!due || nudged > Date.now() - 1000) newest = top; // 這次沒重抓到的，下次檢查再補
       mark();
       if (!events) listen();
     } catch { /* 未登入或暫時連不上：下次再試 */ }
