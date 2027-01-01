@@ -13,7 +13,7 @@
   setWidth(+LS.getItem("cx-sb-w") || 0);
   root.classList.toggle("cx-compact", LS.getItem("cx-compact") === "1");
 
-  const CX_VERSION = "0.1.1"; // 注入層＋旁掛服務的版本，每次上線改這裡（顯示在側欄底部）
+  const CX_VERSION = "0.1.2"; // 注入層＋旁掛服務的版本，每次上線改這裡（顯示在側欄底部）
   const el = (tag, id, html = "") => Object.assign(document.createElement(tag), { id, innerHTML: html });
   const handle = el("div", "cx-resize");
   const toggle = el("button", "cx-compact-toggle",

@@ -4,6 +4,7 @@
 import { readdir, readFile, stat } from "node:fs/promises";
 import http from "node:http";
 import { DatabaseSync } from "node:sqlite";
+import ingest from "./ingest.mjs";
 
 const DIR = import.meta.dirname;
 const KARAKEEP = process.env.KARAKEEP_URL ?? "http://web:3000";
@@ -73,10 +74,13 @@ const send = (res, code, data, type = "application/json") =>
     type === "application/json" ? JSON.stringify(data) : data,
   );
 
+const ingestion = ingest({ db, send, karakeep: KARAKEEP });
+
 http
   .createServer(async (req, res) => {
     try {
       const path = new URL(req.url, "http://x").pathname;
+      if (path.startsWith("/cortex-ext/api/ingest/")) return await ingestion(req, res, path.slice(23));
       if (FILES[path] && req.method === "GET") {
         return send(res, 200, await readFile(DIR + path.replace("/cortex-ext", "")), FILES[path]);
       }

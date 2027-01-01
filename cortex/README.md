@@ -94,3 +94,16 @@ Chrome 不允許網站直接安裝商店以外的擴充功能，所以只能做�
 - 未讀的卡片加 `data-cx-unread="new"`（實心點）；視窗有焦點、卡片過半在畫面上約 1.4 秒就算已讀，變成 `seen`（空心點），換頁後消失。
 - 未讀數寫在標題最前面「(3) 頁名 | 站名」。Mac 殼（0.1.8 起）讀這個數字顯示在 Dock，分頁列上不顯示。
 - 測試：`cortex/ext/test/unread.mjs`（用法同 `sidebar.mjs`；`EXT=<目錄> sh run.sh` 可以掛還沒上線的檔案）。
+
+### 外部匯入（`cortex/ext/ingest.mjs`）
+
+讓別的工具（目前是 Meta 的 Muse）把 Facebook、Threads「已儲存」的匯出打進來。
+
+- `POST /cortex-ext/api/ingest/<密鑰>`：內容是 JSON，接受匯出檔的原樣（`facebook_saved.json`、`threads_saved.json`），或把兩份放在 `{ "facebook": …, "threads": … }` 底下。回應有 `message` 一句話說明收了幾筆。
+- `GET` 同一個網址：看各狀態的筆數與最近的失敗。
+- 依網址去重，所以每次都送完整匯出也沒關係，只有新的會排入。
+- 排入後每 20 秒存一筆（`INGEST_INTERVAL_MS`），主機負載高過 `INGEST_MAX_LOAD` 時暫停。
+- 存成 LINK 書籤：建立時間用匯出的儲存時間（Threads 只有發文時間），加來源標籤 `facebook`／`threads`，匯出的分類變成「Facebook」父清單底下的清單。
+- Facebook、Threads、Instagram 的網址要登入才看得到，所以把匯出帶來的內文做成一頁 HTML 當 `precrawledArchiveId`，Karakeep 不會去抓網頁。其他網址照常抓，匯出的文字放備註。
+- 設定在 `/srv/cortex/.env`：`INGEST_SECRET`（網址裡的密鑰，至少 24 字元）與 `INGEST_API_KEY`（Karakeep 的 API key，書籤存到它的使用者名下）。兩個都有值才啟用，否則一律回 404。密鑰只能新增書籤，要換就改 `.env` 後 `docker compose up -d cortex-ext`。
+- 測試：`EXT=<目錄> sh cortex/ext/test/ingest.sh`（臨時測試站，同 `run.sh`）。
