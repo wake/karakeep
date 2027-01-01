@@ -105,6 +105,7 @@ import {
   applyChallengePageAssessment,
   unavailableReaderViewAssessment,
 } from "./utils/html/readerViewAssessment";
+import { trustPrecrawled } from "./cortex/readerView";
 
 const crawler: Crawler = serverConfig.sandbox.url
   ? remoteCrawler
@@ -845,7 +846,7 @@ const crawlAndParseUrl = traced(
     );
     const finalReaderViewAssessment = discardBlockedContent
       ? applyChallengePageAssessment(unavailableReaderViewAssessment(), true)
-      : readerViewAssessment;
+      : trustPrecrawled(readerViewAssessment, precrawledArchiveAssetId);
 
     const parseDate = (date: string | null | undefined) => {
       if (!date) {

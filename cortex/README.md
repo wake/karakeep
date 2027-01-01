@@ -107,3 +107,7 @@ Chrome 不允許網站直接安裝商店以外的擴充功能，所以只能做�
 - Facebook、Threads、Instagram 的網址要登入才看得到，所以把匯出帶來的內文做成一頁 HTML 當 `precrawledArchiveId`，Karakeep 不會去抓網頁。其他網址照常抓，匯出的文字放備註。
 - 設定在 `/srv/cortex/.env`：`INGEST_SECRET`（網址裡的密鑰，至少 24 字元）與 `INGEST_API_KEY`（Karakeep 的 API key，書籤存到它的使用者名下）。兩個都有值才啟用，否則一律回 404。密鑰只能新增書籤，要換就改 `.env` 後 `docker compose up -d cortex-ext`。
 - 測試：`EXT=<目錄> sh cortex/ext/test/ingest.sh`（臨時測試站，同 `run.sh`）。
+
+### 自己送進來的頁面一律用閱讀模式（`apps/workers/workers/cortex/readerView.ts`）
+
+書籤帶 `precrawledArchiveId`（擴充功能的區塊擷取、外部匯入的貼文）時，內容是我們自己給的。上游依段落長短判定「像不像文章」，社群貼文每行都短會被判成不像，預覽就預設顯示螢幕截圖。這裡在爬蟲存判定結果前把它改成可閱讀。上游檔案只多一行 import 與一處呼叫（`crawlerWorker.ts`）。
