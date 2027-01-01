@@ -56,4 +56,6 @@ for (let i = 0; i < 60; i++) { got = (await kk(`/bookmarks/${post1.id}?includeCo
 assert(got.htmlContent?.includes("cortex-ingest-marker"), "貼文內文沒有變成頁面內容：" + JSON.stringify(got).slice(0, 300)); ok("貼文內文變成書籤的頁面內容");
 const short = (await kk(`/bookmarks/${thr.id}?includeContent=true`)).content;
 console.log("info 很短的 Threads 貼文內容：", JSON.stringify(short.htmlContent)?.slice(0, 120), "crawledAt", short.crawledAt);
+// 每行都短的貼文也要預設顯示文字，不是螢幕截圖（靠 apps/workers/workers/cortex/readerView.ts）
+assert.equal(short.preferredPreview, "reader_view", "短貼文的預設預覽：" + short.preferredPreview); ok("短貼文預設也是閱讀模式");
 console.log("ALL PASS");
